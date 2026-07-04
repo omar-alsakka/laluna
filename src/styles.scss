@@ -1,3 +1,11 @@
+@font-face {
+  font-family: 'Milan Display';
+  src: url('/fonts/Milan%20Display%20Black.otf') format('opentype');
+  font-weight: 900;
+  font-style: normal;
+  font-display: swap;
+}
+
 :root {
   --color-primary: #171514;
   --color-secondary: #211c18;
@@ -11,8 +19,8 @@
   --color-text-muted: rgba(255, 255, 255, 0.72);
   --shadow-soft: 0 18px 44px rgba(0, 0, 0, 0.22);
   --shadow-strong: 0 28px 74px rgba(0, 0, 0, 0.34);
-  --font-ar: 'SN Pro', 'Exo', 'Comic Relief', 'Comic Neue', 'Segoe UI', Tahoma, Arial, sans-serif;
-  --font-en: 'SN Pro', 'Exo', 'Comic Relief', 'Comic Neue', 'Segoe UI', Tahoma, Arial, sans-serif;
+  --font-ar: 'Milan Display', 'SN Pro', 'Exo', 'Comic Relief', 'Comic Neue', 'Segoe UI', Tahoma, Arial, sans-serif;
+  --font-en: 'Milan Display', 'SN Pro', 'Exo', 'Comic Relief', 'Comic Neue', 'Segoe UI', Tahoma, Arial, sans-serif;
   --font-main: var(--font-ar);
 }
 

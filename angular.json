@@ -32,6 +32,11 @@
                 "glob": "**/*",
                 "input": "src/assets",
                 "output": "assets"
+              },
+              {
+                "glob": "**/*",
+                "input": "fonts",
+                "output": "fonts"
               }
             ],
             "styles": ["src/styles.scss"],
