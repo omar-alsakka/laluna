@@ -375,6 +375,73 @@ main {
   }
 }
 
+@media (max-width: 768px) {
+  .site-floating-icons {
+    z-index: 2;
+  }
+
+  .site-floating-icons__item {
+    display: block;
+    width: clamp(34px, 11vw, 64px);
+    opacity: 0.2;
+    z-index: 2;
+  }
+
+  .site-floating-icons__item--cup {
+    inset-block-start: 3.5%;
+    inset-inline-start: 0.3rem;
+  }
+
+  .site-floating-icons__item--cups {
+    inset-block-start: 16%;
+    inset-inline-end: 0.2rem;
+    width: clamp(40px, 13vw, 72px);
+  }
+
+  .site-floating-icons__item--tree {
+    inset-block-start: 28%;
+    inset-inline-start: -0.35rem;
+    opacity: 0.18;
+  }
+
+  .site-floating-icons__item--bike {
+    inset-block-start: 41%;
+    inset-inline-end: -0.45rem;
+    width: clamp(44px, 14vw, 78px);
+  }
+
+  .site-floating-icons__item--menu-cup {
+    inset-block-start: 55%;
+    inset-inline-start: -0.35rem;
+  }
+
+  .site-floating-icons__item--menu-cups {
+    inset-block-end: 15%;
+    inset-inline-end: 0.15rem;
+    opacity: 0.18;
+  }
+
+  .site-floating-icons__item--menu-tree {
+    inset-block-end: 8%;
+    inset-inline-start: 0.4rem;
+    opacity: 0.18;
+  }
+
+  .site-floating-icons__item--accent {
+    inset-block-start: 68%;
+    inset-inline-start: 50%;
+    width: clamp(36px, 12vw, 66px);
+    opacity: 0.16;
+  }
+
+  .site-floating-icons__item--accent-small {
+    inset-block-end: 30%;
+    inset-inline-end: 18%;
+    width: clamp(32px, 10vw, 58px);
+    opacity: 0.16;
+  }
+}
+
 @media (max-width: 560px) {
   .hero {
     min-height: 230px;
@@ -396,42 +463,6 @@ main {
 
   .featured-scroller {
     grid-auto-columns: minmax(170px, 210px);
-  }
-
-  .site-floating-icons__item {
-    width: clamp(42px, 14vw, 70px);
-    opacity: 0.14;
-  }
-
-  .site-floating-icons__item--tree,
-  .site-floating-icons__item--menu-tree,
-  .site-floating-icons__item--accent-small {
-    display: none;
-  }
-
-  .site-floating-icons__item--cup {
-    inset-block-start: 4%;
-    inset-inline-start: -0.7rem;
-  }
-
-  .site-floating-icons__item--cups {
-    inset-block-start: 20%;
-    inset-inline-end: -0.85rem;
-  }
-
-  .site-floating-icons__item--bike {
-    inset-block-start: 46%;
-    inset-inline-end: -1rem;
-  }
-
-  .site-floating-icons__item--menu-cup {
-    inset-block-start: 58%;
-    inset-inline-start: -0.85rem;
-  }
-
-  .site-floating-icons__item--menu-cups,
-  .site-floating-icons__item--accent {
-    display: none;
   }
 
   .featured-card {
