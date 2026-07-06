@@ -1,5 +1,12 @@
+main {
+  position: relative;
+  isolation: isolate;
+  overflow: hidden;
+}
+
 .hero {
   position: relative;
+  z-index: 2;
   isolation: isolate;
   min-height: clamp(300px, 50svh, 520px);
   overflow: hidden;
@@ -72,6 +79,95 @@
   position: relative;
   z-index: 1;
   padding-block: clamp(2rem, 6vw, 4.2rem);
+  background: rgba(23, 21, 20, 0.94);
+  border-radius: 32px;
+  box-shadow: var(--shadow-soft);
+}
+
+.site-floating-icons {
+  position: absolute;
+  inset-block-start: clamp(300px, 50svh, 520px);
+  inset-inline: 0;
+  inset-block-end: 0;
+  z-index: 0;
+  pointer-events: none;
+}
+
+.site-floating-icons__item {
+  position: absolute;
+  width: clamp(48px, 7vw, 92px);
+  opacity: 0.17;
+  filter: drop-shadow(0 12px 24px rgba(0, 0, 0, 0.34));
+  animation: softFloat 5.8s ease-in-out infinite;
+}
+
+.site-floating-icons__item--cup {
+  inset-block-start: 5%;
+  inset-inline-start: 5%;
+  animation-delay: -1.2s;
+}
+
+.site-floating-icons__item--cups {
+  inset-block-start: 21%;
+  inset-inline-end: 7%;
+  width: clamp(58px, 8vw, 112px);
+  animation-delay: -3.4s;
+}
+
+.site-floating-icons__item--tree {
+  inset-block-start: 12%;
+  inset-inline-end: 27%;
+  width: clamp(42px, 5.8vw, 78px);
+  opacity: 0.13;
+  animation-delay: -2s;
+}
+
+.site-floating-icons__item--bike {
+  inset-block-start: 42%;
+  inset-inline-end: 8%;
+  width: clamp(62px, 9vw, 124px);
+  animation-delay: -0.8s;
+}
+
+.site-floating-icons__item--menu-cup {
+  inset-block-start: 51%;
+  inset-inline-start: 4%;
+  animation-delay: -2.8s;
+}
+
+.site-floating-icons__item--menu-cups {
+  inset-block-end: 9%;
+  inset-inline-end: 34%;
+  width: clamp(54px, 8vw, 108px);
+  opacity: 0.13;
+  animation-delay: -4s;
+}
+
+.site-floating-icons__item--menu-tree {
+  inset-block-end: 18%;
+  inset-inline-start: 25%;
+  width: clamp(42px, 6vw, 84px);
+  animation-delay: -1.8s;
+}
+
+.site-floating-icons__item--accent {
+  inset-block-start: 30%;
+  inset-inline-start: 42%;
+  width: clamp(50px, 7.5vw, 104px);
+  opacity: 0.14;
+  animation-delay: -4.7s;
+}
+
+.site-floating-icons__item--accent-small {
+  inset-block-end: 35%;
+  inset-inline-end: 16%;
+  width: clamp(40px, 6vw, 82px);
+  opacity: 0.12;
+  animation-delay: -2.3s;
+}
+
+.best-sellers {
+  margin-top: clamp(1.6rem, 5vw, 3rem);
 }
 
 .featured-scroller {
@@ -259,6 +355,16 @@
   }
 }
 
+@keyframes softFloat {
+  0%, 100% {
+    transform: translateY(0) rotate(-2deg);
+  }
+
+  50% {
+    transform: translateY(-14px) rotate(2deg);
+  }
+}
+
 @media (max-width: 920px) {
   .hero__content {
     text-align: center;
@@ -274,6 +380,10 @@
     min-height: 230px;
   }
 
+  .site-floating-icons {
+    inset-block-start: 230px;
+  }
+
   .hero__content {
     min-height: 230px;
     padding-block: 2rem;
@@ -286,6 +396,42 @@
 
   .featured-scroller {
     grid-auto-columns: minmax(170px, 210px);
+  }
+
+  .site-floating-icons__item {
+    width: clamp(42px, 14vw, 70px);
+    opacity: 0.14;
+  }
+
+  .site-floating-icons__item--tree,
+  .site-floating-icons__item--menu-tree,
+  .site-floating-icons__item--accent-small {
+    display: none;
+  }
+
+  .site-floating-icons__item--cup {
+    inset-block-start: 4%;
+    inset-inline-start: -0.7rem;
+  }
+
+  .site-floating-icons__item--cups {
+    inset-block-start: 20%;
+    inset-inline-end: -0.85rem;
+  }
+
+  .site-floating-icons__item--bike {
+    inset-block-start: 46%;
+    inset-inline-end: -1rem;
+  }
+
+  .site-floating-icons__item--menu-cup {
+    inset-block-start: 58%;
+    inset-inline-start: -0.85rem;
+  }
+
+  .site-floating-icons__item--menu-cups,
+  .site-floating-icons__item--accent {
+    display: none;
   }
 
   .featured-card {
