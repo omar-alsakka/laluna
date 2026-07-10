@@ -121,9 +121,9 @@
   margin-bottom: clamp(1.5rem, 4vw, 2.4rem);
   padding: clamp(1.2rem, 4vw, 2.2rem);
   background:
-    radial-gradient(circle at 12% 20%, rgba(254, 210, 51, 0.18), transparent 16rem),
-    linear-gradient(135deg, rgba(23, 21, 20, 0.98), rgba(33, 28, 24, 0.96));
-  border: 1px solid rgba(254, 210, 51, 0.18);
+    radial-gradient(circle at 12% 20%, rgba(var(--color-accent-rgb), 0.18), transparent 16rem),
+    linear-gradient(135deg, rgba(var(--color-primary-rgb), 0.98), rgba(var(--color-secondary-rgb), 0.96));
+  border: 1px solid rgba(var(--color-accent-rgb), 0.18);
   border-radius: 34px;
   box-shadow: var(--shadow-strong);
 }
@@ -135,7 +135,7 @@
   width: 18rem;
   height: 18rem;
   content: '';
-  background: rgba(254, 210, 51, 0.14);
+  background: rgba(var(--color-accent-rgb), 0.14);
   border-radius: 999px;
 }
 
@@ -156,7 +156,7 @@
 
 .category-hero h1 {
   margin: 0 0 0.55rem;
-  color: #ffffff;
+  color: var(--color-text);
   font-size: clamp(2rem, 6vw, 4.25rem);
   font-weight: 700;
   line-height: 1.22;
@@ -174,7 +174,7 @@
   width: clamp(105px, 22vw, 190px);
   aspect-ratio: 1;
   object-fit: cover;
-  border: 6px solid rgba(255, 255, 255, 0.82);
+  border: 6px solid rgba(var(--color-text-rgb), 0.82);
   border-radius: 30px;
   box-shadow: 0 22px 48px rgba(20, 10, 6, 0.32);
 }
@@ -193,8 +193,8 @@
   padding: 0.78rem;
   color: inherit;
   text-decoration: none;
-  background: rgba(33, 28, 24, 0.92);
-  border: 1px solid rgba(254, 210, 51, 0.12);
+  background: rgba(var(--color-secondary-rgb), 0.92);
+  border: 1px solid rgba(var(--color-accent-rgb), 0.12);
   border-radius: 28px;
   box-shadow: var(--shadow-soft);
   backdrop-filter: blur(10px);
@@ -203,7 +203,7 @@
 
 .product-card:hover {
   transform: translateY(-6px);
-  border-color: rgba(254, 210, 51, 0.3);
+  border-color: rgba(var(--color-accent-rgb), 0.3);
   box-shadow: var(--shadow-strong);
 }
 
@@ -240,8 +240,8 @@
 
 .product-card h2 {
   margin: 0;
-  color: #ffffff;
-  font-size: clamp(0.98rem, 2.2vw, 1.25rem);
+  color: var(--color-text);
+  font-size: clamp(1.08rem, 2.5vw, 1.42rem);
   font-weight: 700;
   line-height: 1.45;
 }
@@ -249,7 +249,7 @@
 .product-card strong {
   padding: 0.42rem 0.68rem;
   color: var(--color-primary);
-  font-size: 0.96rem;
+  font-size: 1.08rem;
   font-weight: 700;
   white-space: nowrap;
   background: var(--color-accent);
@@ -264,11 +264,11 @@
 
 .product-card__ingredients span {
   padding: 0.34rem 0.62rem;
-  color: #ffffff;
+  color: var(--color-text);
   font-size: 0.78rem;
   font-weight: 600;
-  background: rgba(255, 255, 255, 0.08);
-  border: 1px solid rgba(254, 210, 51, 0.12);
+  background: rgba(var(--color-text-rgb), 0.08);
+  border: 1px solid rgba(var(--color-accent-rgb), 0.12);
   border-radius: 999px;
 }
 
@@ -281,21 +281,21 @@
 
 .product-card__quantity {
   display: inline-grid;
-  grid-template-columns: 30px 42px 30px;
+  grid-template-columns: 36px 54px 36px;
   overflow: hidden;
-  border: 1px solid rgba(254, 210, 51, 0.24);
+  border: 1px solid rgba(var(--color-accent-rgb), 0.24);
   border-radius: 999px;
 }
 
 .product-card__quantity button,
 .product-card__quantity input {
-  min-height: 34px;
-  color: #ffffff;
+  min-height: 42px;
+  color: var(--color-text);
   font: inherit;
-  font-size: 0.78rem;
+  font-size: 1.08rem;
   font-weight: 700;
   text-align: center;
-  background: rgba(255, 255, 255, 0.06);
+  background: rgba(var(--color-text-rgb), 0.06);
   border: 0;
 }
 
@@ -304,17 +304,17 @@
 }
 
 .product-card__quantity input {
-  width: 42px;
-  border-inline: 1px solid rgba(254, 210, 51, 0.18);
+  width: 54px;
+  border-inline: 1px solid rgba(var(--color-accent-rgb), 0.18);
 }
 
 .product-card__cart {
   width: fit-content;
-  min-height: 34px;
+  min-height: 42px;
   padding: 0.5rem 0.82rem;
   color: var(--color-primary);
   font: inherit;
-  font-size: 0.8rem;
+  font-size: 0.92rem;
   font-weight: 700;
   cursor: pointer;
   background: var(--color-accent);
@@ -327,13 +327,13 @@
   margin: 4rem auto;
   padding: clamp(2rem, 6vw, 3rem);
   text-align: center;
-  background: var(--color-card);
+  background: var(--color-secondary);
   border-radius: 30px;
   box-shadow: var(--shadow-soft);
 }
 
 .not-found h1 {
-  color: #ffffff;
+  color: var(--color-text);
 }
 
 .not-found p {
@@ -483,10 +483,10 @@
   }
 
   .product-card__quantity {
-    grid-template-columns: 28px 38px 28px;
+    grid-template-columns: 34px 50px 34px;
   }
 
   .product-card__quantity input {
-    width: 38px;
+    width: 50px;
   }
 }

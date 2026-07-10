@@ -10,7 +10,7 @@ main {
   isolation: isolate;
   min-height: clamp(300px, 50svh, 520px);
   overflow: hidden;
-  color: #ffffff;
+  color: var(--color-text);
 }
 
 .hero__media {
@@ -31,16 +31,16 @@ main {
 }
 
 .hero__slide--one {
-  background-image: linear-gradient(90deg, rgba(23, 21, 20, 0.74), rgba(23, 21, 20, 0.34)), url('/assets/img/acelate.png');
+  background-image: linear-gradient(90deg, rgba(var(--color-primary-rgb), 0.74), rgba(var(--color-primary-rgb), 0.34)), url('/assets/img/acelate.png');
 }
 
 .hero__slide--two {
-  background-image: linear-gradient(90deg, rgba(23, 21, 20, 0.74), rgba(23, 21, 20, 0.34)), url('/assets/img/crip.webp');
+  background-image: linear-gradient(90deg, rgba(var(--color-primary-rgb), 0.74), rgba(var(--color-primary-rgb), 0.34)), url('/assets/img/crip.webp');
   animation-delay: 5s;
 }
 
 .hero__slide--three {
-  background-image: linear-gradient(90deg, rgba(23, 21, 20, 0.74), rgba(23, 21, 20, 0.34)), url('/assets/img/frobstrow.png');
+  background-image: linear-gradient(90deg, rgba(var(--color-primary-rgb), 0.74), rgba(var(--color-primary-rgb), 0.34)), url('/assets/img/frobstrow.png');
   animation-delay: 10s;
 }
 
@@ -49,8 +49,8 @@ main {
   inset: 0;
   z-index: -1;
   background:
-    radial-gradient(circle at 78% 22%, rgba(254, 210, 51, 0.22), transparent 21rem),
-    linear-gradient(90deg, rgba(23, 21, 20, 0.96), rgba(27, 23, 22, 0.8) 48%, rgba(23, 21, 20, 0.58));
+    radial-gradient(circle at 78% 22%, rgba(var(--color-accent-rgb), 0.22), transparent 21rem),
+    linear-gradient(90deg, rgba(var(--color-primary-rgb), 0.96), rgba(var(--color-surface-rgb), 0.8) 48%, rgba(var(--color-primary-rgb), 0.58));
 }
 
 .hero__content {
@@ -79,9 +79,10 @@ main {
   position: relative;
   z-index: 1;
   padding-block: clamp(2rem, 6vw, 4.2rem);
-  background: rgba(23, 21, 20, 0.94);
+  background: var(--main-section-bg);
+  border: var(--main-section-border);
   border-radius: 32px;
-  box-shadow: var(--shadow-soft);
+  box-shadow: var(--main-section-shadow);
 }
 
 .site-floating-icons {
@@ -96,8 +97,8 @@ main {
 .site-floating-icons__item {
   position: absolute;
   width: clamp(48px, 7vw, 92px);
-  opacity: 0.17;
-  filter: drop-shadow(0 12px 24px rgba(0, 0, 0, 0.34));
+  opacity: 0.24;
+  filter: var(--floating-icon-filter) drop-shadow(0 12px 24px rgba(var(--color-page-icon-rgb), 0.34));
   animation: softFloat 5.8s ease-in-out infinite;
 }
 
@@ -185,7 +186,7 @@ main {
 }
 
 .featured-scroller::-webkit-scrollbar-thumb {
-  background: rgba(254, 210, 51, 0.28);
+  background: rgba(var(--color-accent-rgb), 0.28);
   border-radius: 999px;
 }
 
@@ -194,10 +195,10 @@ main {
   overflow: hidden;
   min-height: 330px;
   padding: 1rem;
-  color: #ffffff;
+  color: var(--color-text);
   text-decoration: none;
-  background: var(--color-card);
-  border: 1px solid rgba(254, 210, 51, 0.12);
+  background: var(--color-secondary);
+  border: 1px solid rgba(var(--color-accent-rgb), 0.12);
   border-radius: 24px;
   box-shadow: var(--shadow-soft);
   scroll-snap-align: start;
@@ -213,7 +214,7 @@ main {
   position: absolute;
   inset: 0;
   content: '';
-  background: linear-gradient(180deg, transparent 30%, rgba(23, 21, 20, 0.9));
+  background: linear-gradient(180deg, transparent 30%, rgba(var(--color-primary-rgb), 0.9));
 }
 
 .featured-card img {
@@ -236,7 +237,7 @@ main {
   margin-bottom: 9rem;
   padding: 0.38rem 0.68rem;
   color: var(--color-primary);
-  font-size: 0.78rem;
+  font-size: 0.86rem;
   font-weight: 800;
   background: var(--color-accent);
   border-radius: 999px;
@@ -244,15 +245,15 @@ main {
 
 .featured-card h3 {
   margin: 0 0 0.4rem;
-  color: #ffffff;
-  font-size: 1.12rem;
+  color: var(--color-text);
+  font-size: clamp(1.18rem, 2.2vw, 1.36rem);
   font-weight: 700;
   line-height: 1.45;
 }
 
 .featured-card strong {
   color: var(--color-accent);
-  font-size: 1.12rem;
+  font-size: clamp(1.16rem, 2vw, 1.32rem);
   font-weight: 800;
 }
 
@@ -270,10 +271,10 @@ main {
   position: relative;
   overflow: hidden;
   min-height: 300px;
-  color: #ffffff;
+  color: var(--color-text);
   text-decoration: none;
-  background: var(--color-card);
-  border: 1px solid rgba(254, 210, 51, 0.12);
+  background: var(--color-secondary);
+  border: 1px solid rgba(var(--color-accent-rgb), 0.12);
   border-radius: 24px;
   box-shadow: var(--shadow-soft);
   transition: transform 0.2s ease, box-shadow 0.2s ease;
@@ -294,7 +295,7 @@ main {
   position: absolute;
   inset: 0;
   content: '';
-  background: linear-gradient(180deg, rgba(23, 21, 20, 0.05), rgba(23, 21, 20, 0.9));
+  background: linear-gradient(180deg, rgba(var(--color-primary-rgb), 0.05), rgba(var(--color-primary-rgb), 0.9));
 }
 
 .category-card__image {
@@ -316,27 +317,22 @@ main {
   gap: 0.25rem;
 }
 
-.category-card__subtitle,
-.category-card__count {
+.category-card__subtitle {
   width: fit-content;
   padding: 0.34rem 0.64rem;
   color: var(--color-primary);
-  font-size: 0.76rem;
+  font-size: 0.86rem;
   font-weight: 800;
   background: var(--color-accent);
   border-radius: 999px;
 }
 
 .category-card__name {
-  color: #ffffff;
-  font-size: clamp(1.15rem, 2.4vw, 1.85rem);
+  color: var(--color-text);
+  font-size: clamp(1.32rem, 2.8vw, 2.08rem);
   font-weight: 700;
   line-height: 1.35;
   text-shadow: 0 8px 22px rgba(0, 0, 0, 0.34);
-}
-
-.category-card__count {
-  background: rgba(255, 255, 255, 0.88);
 }
 
 @keyframes heroFade {
@@ -462,7 +458,12 @@ main {
   }
 
   .featured-scroller {
-    grid-auto-columns: minmax(170px, 210px);
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    grid-auto-columns: initial;
+    grid-auto-flow: row;
+    overflow-x: visible;
+    padding-bottom: 0;
+    scroll-snap-type: none;
   }
 
   .featured-card {
@@ -472,11 +473,11 @@ main {
 
   .featured-card__category {
     margin-bottom: 6.3rem;
-    font-size: 0.68rem;
+    font-size: 0.72rem;
   }
 
   .featured-card h3 {
-    font-size: 0.92rem;
+    font-size: clamp(0.98rem, 4.3vw, 1.14rem);
   }
 
   .category-card {
@@ -490,13 +491,12 @@ main {
     gap: 0.18rem;
   }
 
-  .category-card__subtitle,
-  .category-card__count {
+  .category-card__subtitle {
     padding: 0.28rem 0.48rem;
-    font-size: 0.64rem;
+    font-size: 0.68rem;
   }
 
   .category-card__name {
-    font-size: clamp(0.94rem, 5.4vw, 1.25rem);
+    font-size: clamp(1.08rem, 5.8vw, 1.42rem);
   }
 }

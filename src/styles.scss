@@ -8,17 +8,38 @@
 
 :root {
   --color-primary: #171514;
+  --color-primary-rgb: 23, 21, 20;
   --color-secondary: #211c18;
+  --color-secondary-rgb: 33, 28, 24;
   --color-surface: #1b1716;
+  --color-surface-rgb: 27, 23, 22;
   --color-muted: #a68063;
+  --color-muted-rgb: 166, 128, 99;
   --color-accent: #fed233;
-  --color-orange: #eb8a00;
-  --color-bg: #171514;
-  --color-card: #211c18;
+  --color-accent-rgb: 254, 210, 51;
+  --color-accent-alt: #eb8a00;
+  --color-accent-alt-rgb: 235, 138, 0;
+  --color-orange: var(--color-accent-alt);
+  --color-bg: var(--color-primary);
+  --color-card: var(--color-secondary);
   --color-text: #ffffff;
+  --color-text-rgb: 255, 255, 255;
   --color-text-muted: rgba(255, 255, 255, 0.72);
+  --color-text-warm: #fff7ea;
+  --color-text-warm-rgb: 255, 247, 234;
+  --color-main-section: #171514;
+  --color-main-section-rgb: 23, 21, 20;
+  --color-page-bg: #171514;
+  --color-page-bg-rgb: 23, 21, 20;
+  --color-page-icon: #fed233;
+  --color-page-icon-rgb: 254, 210, 51;
+  --floating-icon-filter: brightness(0) saturate(100%) invert(86%) sepia(91%) saturate(1040%) hue-rotate(338deg) brightness(104%) contrast(99%);
+  --main-section-bg: radial-gradient(circle at 16% 18%, rgba(254, 210, 51, 0.12), transparent 18rem), linear-gradient(135deg, rgba(23, 21, 20, 0.96), rgba(23, 21, 20, 0.82));
+  --main-section-border: 1px solid rgba(254, 210, 51, 0.1);
+  --main-section-shadow: 0 18px 44px rgba(0, 0, 0, 0.22);
   --shadow-soft: 0 18px 44px rgba(0, 0, 0, 0.22);
   --shadow-strong: 0 28px 74px rgba(0, 0, 0, 0.34);
+  --bg-body: radial-gradient(circle at 14% 0%, rgba(var(--color-muted-rgb), 0.28), transparent 26rem), radial-gradient(circle at 86% 12%, rgba(var(--color-accent-rgb), 0.12), transparent 22rem), linear-gradient(135deg, var(--color-primary) 0%, var(--color-surface) 46%, var(--color-secondary) 100%);
   --font-ar: 'Milan Display', 'SN Pro', 'Exo', 'Comic Relief', 'Comic Neue', 'Segoe UI', Tahoma, Arial, sans-serif;
   --font-en: 'Milan Display', 'SN Pro', 'Exo', 'Comic Relief', 'Comic Neue', 'Segoe UI', Tahoma, Arial, sans-serif;
   --font-main: var(--font-ar);
@@ -48,10 +69,7 @@ body {
   font-size: clamp(0.94rem, 0.88rem + 0.28vw, 1rem);
   font-weight: 500;
   line-height: 1.75;
-  background:
-    radial-gradient(circle at 14% 0%, rgba(166, 128, 99, 0.28), transparent 26rem),
-    radial-gradient(circle at 86% 12%, rgba(254, 210, 51, 0.12), transparent 22rem),
-    linear-gradient(135deg, #171514 0%, #1b1716 46%, #211c18 100%);
+  background: var(--bg-body);
   direction: rtl;
 }
 
@@ -86,10 +104,32 @@ a {
 
 .section-heading h2 {
   margin: 0;
-  color: #ffffff;
+  color: var(--color-text);
   font-size: clamp(1.65rem, 4.5vw, 3rem);
   font-weight: 700;
   line-height: 1.35;
+}
+
+html.theme-default .site-header,
+html.theme-default .category-hero,
+html.theme-default .product-card,
+html.theme-default .product-details,
+html.theme-default .ingredients-box,
+html.theme-default .cart-hero,
+html.theme-default .cart-summary,
+html.theme-default .cart-item,
+html.theme-default .empty-cart,
+html.theme-default .not-found,
+html.theme-default .featured-card,
+html.theme-default .category-card,
+html.theme-default .dropdown__menu,
+html.theme-default .cart-toast {
+  background: transparent;
+  box-shadow: none;
+}
+
+html.theme-default .category-hero::before {
+  background: transparent;
 }
 
 @media (max-width: 560px) {

@@ -1,0 +1,70 @@
+<div class="appearance-dock" [class.appearance-dock--open]="open()">
+  <button
+    class="appearance-dock__trigger"
+    type="button"
+    [attr.aria-expanded]="open()"
+    [attr.aria-label]="open() ? (languageService.isArabic() ? 'إخفاء تخصيص المظهر' : 'Hide appearance panel') : (languageService.isArabic() ? 'إظهار تخصيص المظهر' : 'Show appearance panel')"
+    (click)="toggleOpen()"
+  >
+    <span aria-hidden="true">⚙</span>
+  </button>
+
+  <aside class="appearance-panel" [attr.aria-hidden]="!open()">
+    <header class="appearance-panel__header">
+      <h2>
+        <span aria-hidden="true">☷</span>
+        {{ languageService.isArabic() ? 'تخصيص المظهر' : 'Customize appearance' }}
+      </h2>
+    </header>
+
+    <div class="appearance-panel__body">
+      <section class="appearance-section appearance-section--colors">
+        <div class="appearance-section__heading">
+          <h3>{{ languageService.isArabic() ? 'ألوان الثيم' : 'Theme colors' }}</h3>
+          <button type="button" (click)="resetCurrentTheme()">
+            {{ languageService.isArabic() ? 'إعادة' : 'Reset' }}
+          </button>
+        </div>
+
+        <div class="palette-groups">
+          @for (group of paletteGroups; track group.id) {
+            <div class="palette-group">
+              <div class="palette-group__text">
+                <strong>{{ groupLabel(group) }}</strong>
+                <span>{{ groupDescription(group) }}</span>
+              </div>
+
+              <div class="color-grid">
+                @for (color of paletteColors; track color.value) {
+                  <button
+                    class="color-swatch"
+                    type="button"
+                    [class.color-swatch--active]="isActive(group, color)"
+                    [style.--swatch-color]="color.value"
+                    [attr.aria-label]="groupDescription(group) + ' ' + color.value"
+                    (click)="applyPaletteColor(group, color)"
+                  >
+                    <span class="color-swatch__ring"></span>
+                  </button>
+                }
+              </div>
+
+              <label class="custom-color">
+                <span>{{ languageService.isArabic() ? 'كود اللون' : 'Color code' }}</span>
+                <input
+                  type="text"
+                  dir="ltr"
+                  maxlength="7"
+                  [value]="customColorValue(group)"
+                  placeholder="#7d5a4a"
+                  (change)="applyCustomColor(group, $any($event.target).value)"
+                  (keyup.enter)="applyCustomColor(group, $any($event.target).value)"
+                />
+              </label>
+            </div>
+          }
+        </div>
+      </section>
+    </div>
+  </aside>
+</div>
