@@ -51,15 +51,26 @@
 
               <label class="custom-color">
                 <span>{{ languageService.isArabic() ? 'كود اللون' : 'Color code' }}</span>
-                <input
-                  type="text"
-                  dir="ltr"
-                  maxlength="7"
-                  [value]="customColorValue(group)"
-                  placeholder="#7d5a4a"
-                  (change)="applyCustomColor(group, $any($event.target).value)"
-                  (keyup.enter)="applyCustomColor(group, $any($event.target).value)"
-                />
+                <span class="custom-color__controls">
+                  <input
+                    class="custom-color__text"
+                    type="text"
+                    dir="ltr"
+                    maxlength="7"
+                    [value]="customColorValue(group)"
+                    placeholder="#7d5a4a"
+                    (change)="applyCustomColor(group, $any($event.target).value)"
+                    (keyup.enter)="applyCustomColor(group, $any($event.target).value)"
+                  />
+
+                  <input
+                    class="custom-color__picker"
+                    type="color"
+                    [value]="customColorValue(group)"
+                    [attr.aria-label]="languageService.isArabic() ? 'اختيار لون' : 'Pick color'"
+                    (input)="applyCustomColor(group, $any($event.target).value)"
+                  />
+                </span>
               </label>
             </div>
           }
