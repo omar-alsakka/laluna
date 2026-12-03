@@ -17,6 +17,16 @@ interface ProductDocument extends Models.Document, Omit<Product, 'id'> {
   category_image: string;
 }
 export type ProductInput = Omit<Product, 'id'> & { id?: string; category_id: string };
+export interface AuditLog extends Models.Document {
+  action: 'create' | 'update' | 'delete';
+  productName: string;
+  categoryName: string;
+  details: string;
+  adminName: string;
+  createdAt: string;
+  localOnly?: boolean;
+}
+type AuditLogInput = Omit<AuditLog, keyof Models.Document | 'localOnly'>;
 
 @Injectable({ providedIn: 'root' })
 export class CatalogService {
@@ -107,6 +117,8 @@ export class CatalogService {
       ...product, legacyId: product.legacyId ?? 1_000_000_000 + Math.floor(Math.random() * 1_000_000_000), category_id, category_slug: category.slug, category_name: category.name,
       category_subtitle: category.subtitle, category_description: category.description, category_image: category.image
     };
+    let oldProduct: ProductDocument | undefined;
+    if (id) oldProduct = await this.requireAppwrite().databases.getDocument<ProductDocument>(APPWRITE_DATABASE_ID, APPWRITE_PRODUCTS_ID, id);
     try {
       if (id) await this.requireAppwrite().databases.updateDocument(APPWRITE_DATABASE_ID, APPWRITE_PRODUCTS_ID, id, data);
       else await this.requireAppwrite().databases.createDocument(APPWRITE_DATABASE_ID, APPWRITE_PRODUCTS_ID, ID.unique(), data);
@@ -117,15 +129,51 @@ export class CatalogService {
       }
       throw error;
     }
+    const action = id ? 'update' : 'create';
+    const oldPrice = oldProduct ? Number(oldProduct.price) : undefined;
+    const newPrice = Number(product.price);
+    const priceDetails = oldPrice !== undefined && oldPrice !== newPrice
+      ? `السعر: ${oldPrice.toLocaleString('en-US')} ل.س ← ${newPrice.toLocaleString('en-US')} ل.س`
+      : id ? 'تم تحديث بيانات المنتج.' : `تمت إضافة المنتج بسعر ${newPrice.toLocaleString('en-US')} ل.س.`;
+    await this.recordAudit({ action, productName: String(product.name), categoryName: category.name, details: priceDetails, adminName: this.adminName(), createdAt: new Date().toISOString() });
     await this.refreshCatalog();
     await this.loadAdminData();
   }
 
   async deleteProduct(id: string): Promise<void> {
+    const product = await this.requireAppwrite().databases.getDocument<ProductDocument>(APPWRITE_DATABASE_ID, APPWRITE_PRODUCTS_ID, id);
     await this.requireAppwrite().databases.deleteDocument(APPWRITE_DATABASE_ID, APPWRITE_PRODUCTS_ID, id);
+    await this.recordAudit({ action: 'delete', productName: product.name, categoryName: product.category_name, details: 'تم حذف المنتج.', adminName: this.adminName(), createdAt: new Date().toISOString() });
     await this.refreshCatalog();
     await this.loadAdminData();
   }
+
+  async loadAuditLogs(): Promise<AuditLog[]> {
+    const localLogs = this.localAuditLogs();
+    try {
+      const { documents } = await this.requireAppwrite().databases.listDocuments<AuditLog>(APPWRITE_DATABASE_ID, 'audit-logs', [Query.orderDesc('createdAt'), Query.limit(500)]);
+      return [...documents, ...localLogs].sort((a, b) => b.createdAt.localeCompare(a.createdAt));
+    } catch {
+      return localLogs.sort((a, b) => b.createdAt.localeCompare(a.createdAt));
+    }
+  }
+
+  private async recordAudit(log: AuditLogInput): Promise<void> {
+    try {
+      await this.requireAppwrite().databases.createDocument(APPWRITE_DATABASE_ID, 'audit-logs', ID.unique(), log);
+    } catch {
+      const backup = this.localAuditLogs();
+      backup.push({ ...log, $id: `local-${crypto.randomUUID()}`, $collectionId: 'audit-logs', $databaseId: APPWRITE_DATABASE_ID, $createdAt: log.createdAt, $updatedAt: log.createdAt, $permissions: [], $sequence: '0', localOnly: true });
+      try { localStorage.setItem('laluna-admin-audit-backup', JSON.stringify(backup)); } catch { /* Browser storage can be disabled or full. */ }
+    }
+  }
+
+  private localAuditLogs(): AuditLog[] {
+    try { return JSON.parse(localStorage.getItem('laluna-admin-audit-backup') ?? '[]') as AuditLog[]; }
+    catch { return []; }
+  }
+
+  private adminName(): string { return this.session()?.name || this.session()?.email || 'Admin'; }
 
   async uploadImage(file: File): Promise<string> {
     if (!['image/jpeg', 'image/png', 'image/webp', 'image/avif'].includes(file.type)) throw new Error('اختر صورة JPG أو PNG أو WebP أو AVIF.');

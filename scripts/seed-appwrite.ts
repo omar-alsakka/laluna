@@ -14,6 +14,7 @@ if (!endpoint || !projectId || !apiKey) {
 const DATABASE_ID = 'laluna-catalog';
 const CATEGORIES_ID = 'categories';
 const PRODUCTS_ID = 'products';
+const AUDIT_LOGS_ID = 'audit-logs';
 const BUCKET_ID = 'catalog-images';
 const ADMIN_TEAM_ID = '6b112601002eef7eb34a';
 const MAX_IMAGE_SIZE = 20 * 1024 * 1024;
@@ -55,6 +56,21 @@ async function createAttributes(): Promise<void> {
 
   await waitForAttributes(CATEGORIES_ID, ['slug', 'name', 'subtitle', 'description', 'image', 'sort_order']);
   await waitForAttributes(PRODUCTS_ID, ['legacyId', 'name', 'price', 'image', 'description', 'ingredients', 'featured', 'category_id', 'category_slug', 'category_name', 'category_subtitle', 'category_description', 'category_image']);
+}
+
+async function ensureAuditLogs(): Promise<void> {
+  const permissions = [Permission.read(Role.team(ADMIN_TEAM_ID)), Permission.create(Role.team(ADMIN_TEAM_ID))];
+  const collection = await ensureResource(
+    () => databases.getCollection(DATABASE_ID, AUDIT_LOGS_ID),
+    () => databases.createCollection(DATABASE_ID, AUDIT_LOGS_ID, 'Audit Logs', permissions, false)
+  );
+  await databases.updateCollection(DATABASE_ID, AUDIT_LOGS_ID, collection.name, permissions, false, true, true);
+
+  for (const [key, size] of [['action', 32], ['productName', 256], ['categoryName', 128], ['details', 2048], ['adminName', 256], ['createdAt', 64]] as const) {
+    await ensureAttribute(() => databases.createStringAttribute(DATABASE_ID, AUDIT_LOGS_ID, key, size, true));
+  }
+  await waitForAttributes(AUDIT_LOGS_ID, ['action', 'productName', 'categoryName', 'details', 'adminName', 'createdAt']);
+  console.log(`Configured append-only ${AUDIT_LOGS_ID}: read/create(team:${ADMIN_TEAM_ID}) only.`);
 }
 
 async function waitForAttributes(collectionId: string, required: string[]): Promise<void> {
@@ -113,6 +129,7 @@ async function seed(): Promise<void> {
   await databases.updateCollection(DATABASE_ID, PRODUCTS_ID, productsCollection.name, collectionPermissions, false, true, true);
   console.log(`Applied product collection permissions: read(any), create/update/delete(team:${ADMIN_TEAM_ID}); document security disabled.`);
   await createAttributes();
+  await ensureAuditLogs();
   const bucketPermissions = [Permission.read(Role.any()), Permission.create(Role.team(ADMIN_TEAM_ID)), Permission.update(Role.team(ADMIN_TEAM_ID)), Permission.delete(Role.team(ADMIN_TEAM_ID))];
   let bucket;
   try { bucket = await storage.getBucket(BUCKET_ID); }

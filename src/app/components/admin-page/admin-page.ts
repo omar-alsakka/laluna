@@ -1,11 +1,12 @@
-import { Component, effect, inject, signal } from '@angular/core';
+import { Component, computed, effect, inject, signal } from '@angular/core';
+import { DatePipe } from '@angular/common';
 import { FormsModule } from '@angular/forms';
 import { CatalogProduct } from '../../models/product.model';
-import { CatalogService, ProductInput } from '../../services/catalog.service';
+import { AuditLog, CatalogService, ProductInput } from '../../services/catalog.service';
 
 @Component({
   selector: 'app-admin-page',
-  imports: [FormsModule],
+  imports: [FormsModule, DatePipe],
   templateUrl: './admin-page.html',
   styleUrl: './admin-page.scss'
 })
@@ -15,6 +16,20 @@ export class AdminPage {
   protected readonly message = signal('');
   protected readonly form = signal<ProductInput>(this.emptyForm());
   protected readonly imagePreview = signal('');
+  protected readonly selectedCategoryId = signal('');
+  protected readonly search = signal('');
+  protected readonly productModalOpen = signal(false);
+  protected readonly auditModalOpen = signal(false);
+  protected readonly auditLogs = signal<AuditLog[]>([]);
+  protected readonly filteredProducts = computed(() => {
+    const term = this.search().trim().toLocaleLowerCase();
+    return this.catalog.products().filter((product) => {
+      const matchesCategory = Boolean(term) || !this.selectedCategoryId() || this.catalog.categoryRows().find((category) => category.$id === this.selectedCategoryId())?.slug === product.categorySlug;
+      const matchesSearch = !term || [product.name, product.categoryName, product.description, ...product.ingredients].some((value) => value.toLocaleLowerCase().includes(term));
+      return matchesCategory && matchesSearch;
+    });
+  });
+  protected readonly selectedCategory = computed(() => this.catalog.categoryRows().find((category) => category.$id === this.selectedCategoryId()));
 
   constructor() {
     effect(() => {
@@ -38,7 +53,18 @@ export class AdminPage {
     this.form.set({ id: product.id, category_id: category?.$id ?? '', name: product.name, price: product.price, image: product.image,
       description: product.description, ingredients: [...product.ingredients], featured: Boolean(product.featured) });
     this.imagePreview.set(product.image);
-    window.scrollTo({ top: 0, behavior: 'smooth' });
+    this.productModalOpen.set(true);
+  }
+
+  protected addProduct(): void { this.resetForm(); this.productModalOpen.set(true); }
+  protected closeProductModal(): void { this.productModalOpen.set(false); this.resetForm(); }
+  protected categoryCount(categoryId: string): number { return this.catalog.products().filter((product) => product.categorySlug === this.catalog.categoryRows().find((row) => row.$id === categoryId)?.slug).length; }
+  protected showCategory(categoryId: string): void { this.selectedCategoryId.set(categoryId); this.search.set(''); }
+  protected showAllProducts(): void { this.selectedCategoryId.set(''); }
+
+  protected async openAudit(): Promise<void> {
+    this.auditLogs.set(await this.catalog.loadAuditLogs());
+    this.auditModalOpen.set(true);
   }
 
   protected update<K extends keyof ProductInput>(key: K, value: ProductInput[K]): void {
@@ -56,7 +82,7 @@ export class AdminPage {
       this.message.set('Complete the name, category, image, and a valid price.'); return;
     }
     this.busy.set(true); this.message.set('');
-    try { await this.catalog.saveProduct({ ...form, name: form.name.trim(), image: this.catalog.imageUrl(form.image) }); await this.refresh(); this.form.set(this.emptyForm()); this.imagePreview.set(''); this.message.set('Product saved.'); }
+    try { await this.catalog.saveProduct({ ...form, name: form.name.trim(), image: this.catalog.imageUrl(form.image) }); await this.refresh(); this.closeProductModal(); this.message.set('تم حفظ المنتج وتسجيل الحركة.'); }
     catch (error) { this.message.set(this.errorText(error)); }
     finally { this.busy.set(false); }
   }
@@ -84,9 +110,9 @@ export class AdminPage {
   }
 
   protected async remove(product: CatalogProduct): Promise<void> {
-    if (!window.confirm(`Delete “${product.name}”? This cannot be undone.`)) return;
+    if (!window.confirm(`حذف المنتج «${product.name}»؟ لا يمكن التراجع عن ذلك.`)) return;
     this.busy.set(true); this.message.set('');
-    try { await this.catalog.deleteProduct(product.id); await this.refresh(); this.message.set('Product deleted.'); }
+    try { await this.catalog.deleteProduct(product.id); await this.refresh(); this.message.set('تم حذف المنتج وتسجيل الحركة.'); }
     catch (error) { this.message.set(this.errorText(error)); }
     finally { this.busy.set(false); }
   }
@@ -104,6 +130,7 @@ export class AdminPage {
   }
 
   protected useImageUrl(value: string): void { this.update('image', value); }
+  protected auditAction(action: AuditLog['action']): string { return action === 'create' ? 'إضافة' : action === 'update' ? 'تعديل' : 'حذف'; }
 
   private async refresh(): Promise<void> {
     try { await this.catalog.loadAdminData(); }
