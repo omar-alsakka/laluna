@@ -1,12 +1,12 @@
-import { Component, computed, inject, signal } from '@angular/core';
+import { Component, computed, inject, OnDestroy, OnInit, signal } from '@angular/core';
 import { ActivatedRoute, RouterLink } from '@angular/router';
 import { toSignal } from '@angular/core/rxjs-interop';
 import { map } from 'rxjs';
 
-import { getCategoryBySlug, getProductByCategoryAndId } from '../../data/menu-data';
 import { ingredients, productName } from '../../data/translations';
 import { CartService } from '../../services/cart.service';
 import { LanguageService } from '../../services/language.service';
+import { CatalogService } from '../../services/catalog.service';
 
 @Component({
   selector: 'app-product-page',
@@ -14,10 +14,11 @@ import { LanguageService } from '../../services/language.service';
   templateUrl: './product-page.html',
   styleUrl: './product-page.scss'
 })
-export class ProductPage {
+export class ProductPage implements OnInit, OnDestroy {
   private readonly route = inject(ActivatedRoute);
   protected readonly cart = inject(CartService);
   protected readonly languageService = inject(LanguageService);
+  protected readonly catalog = inject(CatalogService);
   protected readonly productName = productName;
   protected readonly ingredients = ingredients;
   protected readonly quantity = signal(1);
@@ -36,16 +37,17 @@ export class ProductPage {
     this.route.paramMap.pipe(
       map((paramMap) => ({
         categorySlug: paramMap.get('categorySlug') ?? '',
-        productId: Number(paramMap.get('productId') ?? 0)
+        productId: paramMap.get('productId') ?? ''
       }))
     ),
-    { initialValue: { categorySlug: '', productId: 0 } }
+    { initialValue: { categorySlug: '', productId: '' } }
   );
 
-  protected readonly category = computed(() => getCategoryBySlug(this.params().categorySlug));
-  protected readonly product = computed(() =>
-    getProductByCategoryAndId(this.params().categorySlug, this.params().productId)
-  );
+  protected readonly category = computed(() => this.catalog.categories().find((item) => item.slug === this.params().categorySlug));
+  protected readonly product = computed(() => this.catalog.products().find((item) => item.categorySlug === this.params().categorySlug && item.id === this.params().productId));
+
+  ngOnInit(): void { void this.catalog.loadCatalog(); this.catalog.startRealtime(); }
+  ngOnDestroy(): void { this.catalog.stopRealtime(); }
 
   protected incrementQuantity(): void {
     this.quantity.update((quantity) => quantity + 1);

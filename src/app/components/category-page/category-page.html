@@ -12,7 +12,9 @@
   </div>
 
   <div class="page-content section-shell">
-    @if (category(); as selectedCategory) {
+    @if (catalog.loading()) { <p>{{ languageService.isArabic() ? 'جار تحميل القائمة...' : 'Loading menu...' }}</p> }
+    @else if (catalog.error()) { <p role="alert">{{ catalog.error() }}</p> }
+    @else if (category(); as selectedCategory) {
       <a class="back-link" routerLink="/">{{ languageService.isArabic() ? 'رجوع للقائمة الرئيسية' : 'Back to main menu' }}</a>
 
       <header class="category-hero">
@@ -33,7 +35,7 @@
             <span class="product-card__body">
               <span class="product-card__header">
                 <h2>{{ productName(product, selectedCategory.slug, languageService.language()) }}</h2>
-                <strong>{{ product.price }}</strong>
+                  <strong>{{ product.price.toLocaleString('en-US') }} ل.س</strong>
               </span>
               <span class="product-card__ingredients">
                 @for (ingredient of ingredients(product.ingredients, languageService.language()).slice(0, 4); track ingredient) {

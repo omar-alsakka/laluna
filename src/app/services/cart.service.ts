@@ -27,13 +27,13 @@ export class CartService {
   readonly lastAddedItem = signal<CartNotification | null>(null);
   readonly totalItems = computed(() => this.items().reduce((total, item) => total + item.quantity, 0));
   readonly totalPrice = computed(() =>
-    this.items().reduce((total, item) => total + this.priceValue(item.product.price) * item.quantity, 0)
+    this.items().reduce((total, item) => total + item.product.price * item.quantity, 0)
   );
   private notificationTimeout: ReturnType<typeof setTimeout> | undefined;
 
   addItem(categorySlug: string, categoryName: string, product: Product, quantity = 1): void {
     const safeQuantity = Math.max(1, Math.floor(quantity));
-    const key = this.itemKey(categorySlug, product.id);
+    const key = this.itemKey(product.id);
 
     this.items.update((items) => {
       const existingItem = items.find((item) => item.key === key);
@@ -87,7 +87,7 @@ export class CartService {
   }
 
   lineTotal(item: CartItem): number {
-    return this.priceValue(item.product.price) * item.quantity;
+    return item.product.price * item.quantity;
   }
 
   formatPrice(value: number): string {
@@ -112,8 +112,8 @@ export class CartService {
     return ['Hello, I would like to order from La Luna:', ...orderLines, `Total: ${this.formatPrice(this.totalPrice())}`].join('\n');
   }
 
-  private itemKey(categorySlug: string, productId: number): string {
-    return `${categorySlug}-${productId}`;
+  private itemKey(productId: string): string {
+    return productId;
   }
 
   private showAddedNotification(categorySlug: string, product: Product, quantity: number): void {
@@ -125,7 +125,4 @@ export class CartService {
     this.notificationTimeout = setTimeout(() => this.lastAddedItem.set(null), 1800);
   }
 
-  private priceValue(price: string): number {
-    return Number(price.replace(/[^0-9]/g, '')) || 0;
-  }
 }

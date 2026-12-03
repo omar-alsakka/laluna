@@ -1,13 +1,13 @@
-import { Component, computed, inject, signal } from '@angular/core';
+import { Component, computed, inject, OnDestroy, OnInit, signal } from '@angular/core';
 import { ActivatedRoute, RouterLink } from '@angular/router';
 import { toSignal } from '@angular/core/rxjs-interop';
 import { map } from 'rxjs';
 
-import { getCategoryBySlug } from '../../data/menu-data';
 import { ingredients, productName } from '../../data/translations';
 import { Product } from '../../models/product.model';
 import { CartService } from '../../services/cart.service';
 import { LanguageService } from '../../services/language.service';
+import { CatalogService } from '../../services/catalog.service';
 
 @Component({
   selector: 'app-category-page',
@@ -15,10 +15,11 @@ import { LanguageService } from '../../services/language.service';
   templateUrl: './category-page.html',
   styleUrl: './category-page.scss'
 })
-export class CategoryPage {
+export class CategoryPage implements OnInit, OnDestroy {
   private readonly route = inject(ActivatedRoute);
   protected readonly cart = inject(CartService);
   protected readonly languageService = inject(LanguageService);
+  protected readonly catalog = inject(CatalogService);
   protected readonly productName = productName;
   protected readonly ingredients = ingredients;
   protected readonly categoryNames: Record<string, string> = {
@@ -36,8 +37,11 @@ export class CategoryPage {
     initialValue: ''
   });
 
-  protected readonly category = computed(() => getCategoryBySlug(this.slug()));
-  protected readonly quantities = signal<Record<number, number>>({});
+  protected readonly category = computed(() => this.catalog.categories().find((category) => category.slug === this.slug()));
+  protected readonly quantities = signal<Record<string, number>>({});
+
+  ngOnInit(): void { void this.catalog.loadCatalog(); this.catalog.startRealtime(); }
+  ngOnDestroy(): void { this.catalog.stopRealtime(); }
 
   protected addToCart(event: Event, product: Product): void {
     event.preventDefault();
@@ -52,23 +56,23 @@ export class CategoryPage {
     this.cart.addItem(selectedCategory.slug, selectedCategory.name, product, this.quantityFor(product.id));
   }
 
-  protected quantityFor(productId: number): number {
+  protected quantityFor(productId: string): number {
     return this.quantities()[productId] ?? 1;
   }
 
-  protected incrementQuantity(event: Event, productId: number): void {
+  protected incrementQuantity(event: Event, productId: string): void {
     event.preventDefault();
     event.stopPropagation();
     this.quantities.update((quantities) => ({ ...quantities, [productId]: this.quantityFor(productId) + 1 }));
   }
 
-  protected decrementQuantity(event: Event, productId: number): void {
+  protected decrementQuantity(event: Event, productId: string): void {
     event.preventDefault();
     event.stopPropagation();
     this.quantities.update((quantities) => ({ ...quantities, [productId]: Math.max(1, this.quantityFor(productId) - 1) }));
   }
 
-  protected updateQuantity(event: Event, productId: number): void {
+  protected updateQuantity(event: Event, productId: string): void {
     event.preventDefault();
     event.stopPropagation();
 

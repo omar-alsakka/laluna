@@ -25,7 +25,7 @@ const ingredientNames: Record<string, string> = {
 };
 
 export function productName(product: Product, categorySlug: string, language: Language): string {
-  return language === 'en' ? productNames[`${categorySlug}-${product.id}`] ?? product.name : product.name;
+  return language === 'en' ? productNames[`${categorySlug}-${product.legacyId ?? product.id}`] ?? product.name : product.name;
 }
 
 export function ingredients(ingredientsList: string[], language: Language): string[] {

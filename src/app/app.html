@@ -1,4 +1,6 @@
-<app-navbar />
+@if (!isAdminRoute()) { <app-navbar /> }
 <router-outlet />
-<app-footer />
-<app-appearance-sidebar />
+@if (!isAdminRoute()) {
+  <app-footer />
+  <app-appearance-sidebar />
+}

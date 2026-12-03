@@ -1,10 +1,10 @@
-import { Component, inject, signal } from '@angular/core';
+import { Component, inject, OnInit, signal } from '@angular/core';
 import { RouterLink, RouterLinkActive } from '@angular/router';
 
-import { categories } from '../../data/menu-data';
 import { productName } from '../../data/translations';
 import { CartService } from '../../services/cart.service';
 import { LanguageService } from '../../services/language.service';
+import { CatalogService } from '../../services/catalog.service';
 
 @Component({
   selector: 'app-navbar',
@@ -12,8 +12,9 @@ import { LanguageService } from '../../services/language.service';
   templateUrl: './navbar.html',
   styleUrl: './navbar.scss'
 })
-export class Navbar {
-  protected readonly categories = categories;
+export class Navbar implements OnInit {
+  protected readonly catalog = inject(CatalogService);
+  protected readonly categories = this.catalog.categories;
   protected readonly menuOpen = signal(false);
   protected readonly cart = inject(CartService);
   protected readonly languageService = inject(LanguageService);
@@ -30,6 +31,8 @@ export class Navbar {
     'fruit-salads': 'Fruit Salads',
     desserts: 'Desserts'
   };
+
+  ngOnInit(): void { void this.catalog.loadCatalog(); }
 
   protected toggleMenu(): void {
     this.menuOpen.update((open) => !open);

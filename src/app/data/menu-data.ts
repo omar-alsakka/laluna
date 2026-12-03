@@ -4,7 +4,7 @@ const imagePath = 'assets/img/';
 const logoImage = `${imagePath}logo2.jpeg`;
 
 function product(id: number, name: string, price: number | string, ingredients: string[], image = logoImage, featured = false) {
-  return { id, name, image, price: `${price} ل.س`, ingredients, featured };
+  return { id: `legacy-${id}`, legacyId: id, name, image, price: Number(String(price).replace(/[^0-9]/g, '')), description: ingredients.join('، '), ingredients, featured };
 }
 
 export const categories: Category[] = [
@@ -225,6 +225,7 @@ export const categories: Category[] = [
     ]
   }
 ];
+
 export const featuredProducts = categories
   .flatMap((category) =>
     category.products
@@ -238,5 +239,5 @@ export function getCategoryBySlug(slug: string): Category | undefined {
 }
 
 export function getProductByCategoryAndId(categorySlug: string, productId: number) {
-  return getCategoryBySlug(categorySlug)?.products.find((item) => item.id === productId);
+  return getCategoryBySlug(categorySlug)?.products.find((item) => item.legacyId === productId);
 }

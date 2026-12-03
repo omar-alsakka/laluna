@@ -30,12 +30,14 @@
     </div>
 
     <div class="featured-scroller">
-      @for (product of featuredProducts; track product.categorySlug + product.id) {
+      @if (catalog.loading()) { <p>{{ languageService.isArabic() ? 'جار تحميل القائمة...' : 'Loading menu...' }}</p> }
+      @else if (catalog.error()) { <p role="alert">{{ catalog.error() }}</p> }
+      @for (product of featuredProducts(); track product.id) {
         <a class="featured-card" [routerLink]="['/category', product.categorySlug, 'product', product.id]">
           <img [src]="product.image" [alt]="productName(product, product.categorySlug, languageService.language())" />
           <span class="featured-card__category">{{ languageService.isArabic() ? product.categoryName : categoryNames[product.categorySlug] }}</span>
           <h3>{{ productName(product, product.categorySlug, languageService.language()) }}</h3>
-          <strong>{{ product.price }}</strong>
+          <strong>{{ product.price.toLocaleString('en-US') }} ل.س</strong>
         </a>
       }
     </div>
@@ -48,7 +50,7 @@
     </div>
 
     <div class="categories__grid">
-      @for (category of categories; track category.slug) {
+      @for (category of categories(); track category.slug) {
         <a class="category-card" [routerLink]="['/category', category.slug]">
           <span class="category-card__image-wrap">
             <img [src]="category.image" [alt]="languageService.isArabic() ? category.name : categoryNames[category.slug]" class="category-card__image" />
