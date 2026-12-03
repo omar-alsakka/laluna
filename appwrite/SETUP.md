@@ -12,7 +12,7 @@
 
 ## Vercel
 
-1. Import the Angular SSR project into Vercel and use the Angular framework preset/build command `npm run build`. Deploy the SSR output using Vercel's Angular SSR integration/runtime; do not deploy only the browser bundle as a static site because deep links and server rendering need route fallback support.
+1. Set Vercel's **Root Directory** to the repository root containing this `package.json`, `angular.json`, `src/app/components/admin-page`, and `vercel.json`. Do not point it at the nested `laluna-coffe` directory, which is an older frontend without the admin route or Appwrite integration. Use the Angular framework preset and build command `npm run build`. The root `vercel.json` rewrites direct route requests such as `/admin` to the Angular entry point; Angular Router then resolves the original browser URL. Keep SSR enabled through the Angular framework preset.
 2. Configure all required runtime environment variables for the SSR deployment only if your deployment integration needs them. The browser Appwrite endpoint and Project ID are intentionally public constants in `src/app/services/appwrite-client.ts`; there is no API key in the browser app or Vercel environment.
 3. Add the final Vercel production domain and any required preview domain patterns as Web platforms in Appwrite. Redeploy after changing Appwrite platforms.
 7. Validate the public home/category/product routes, then sign in at `/admin` using an active member of team `6b112601002eef7eb34a`. Any active member is accepted; no particular team role is required. Non-team users can read the public catalog but the guard and Appwrite resource permissions deny mutations.
