@@ -10,6 +10,7 @@
 6. If uploads work but creating products returns HTTP 401, the active admin team is authorized for Storage but not for the existing `products` Collection. Re-run the seed with a server API key that includes `collections.read` and `collections.write`; it updates the existing products Collection permissions to grant `create`, `update`, and `delete` to team `6b112601002eef7eb34a`. In the Console, verify **Databases > laluna-catalog > products > Settings > Permissions** includes those team permissions and document security is disabled.
 8. New product records receive an automatically generated `legacyId`. The seed creates this attribute as optional for new projects; existing Appwrite attributes cannot be changed from required to optional by the SDK, so the client also supplies a unique numeric value for compatibility with existing schemas.
 9. The seed creates `audit-logs` without deleting existing documents. Its collection permissions are only `read(team)` and `create(team)` for the admin team; update and delete permissions are intentionally never granted. Give the API key `collections.read`, `collections.write`, `attributes.read`, and `attributes.write` to initialize it.
+10. The seed also creates the public-readable `discounts` Collection with administrator-team create/update/delete permissions. Run `npm run seed:appwrite` again after deploying discount support; attributes are `targetType`, string-array `targetIds`, numeric `percentage`, `active`, and `createdAt`. Discount updates publish through Appwrite Realtime.
 
 ## Vercel
 

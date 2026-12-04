@@ -7,6 +7,7 @@ export const APPWRITE_PROJECT_ID = '6b111f95000adc2186c4';
 export const APPWRITE_DATABASE_ID = 'laluna-catalog';
 export const APPWRITE_CATEGORIES_ID = 'categories';
 export const APPWRITE_PRODUCTS_ID = 'products';
+export const APPWRITE_DISCOUNTS_ID = 'discounts';
 export const APPWRITE_BUCKET_ID = 'catalog-images';
 export const APPWRITE_ADMIN_TEAM_ID = '6b112601002eef7eb34a';
 

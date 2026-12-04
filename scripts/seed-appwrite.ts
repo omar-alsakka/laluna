@@ -15,6 +15,7 @@ const DATABASE_ID = 'laluna-catalog';
 const CATEGORIES_ID = 'categories';
 const PRODUCTS_ID = 'products';
 const AUDIT_LOGS_ID = 'audit-logs';
+const DISCOUNTS_ID = 'discounts';
 const BUCKET_ID = 'catalog-images';
 const ADMIN_TEAM_ID = '6b112601002eef7eb34a';
 const MAX_IMAGE_SIZE = 20 * 1024 * 1024;
@@ -71,6 +72,22 @@ async function ensureAuditLogs(): Promise<void> {
   }
   await waitForAttributes(AUDIT_LOGS_ID, ['action', 'productName', 'categoryName', 'details', 'adminName', 'createdAt']);
   console.log(`Configured append-only ${AUDIT_LOGS_ID}: read/create(team:${ADMIN_TEAM_ID}) only.`);
+}
+
+async function ensureDiscounts(): Promise<void> {
+  const permissions = [Permission.read(Role.any()), Permission.create(Role.team(ADMIN_TEAM_ID)), Permission.update(Role.team(ADMIN_TEAM_ID)), Permission.delete(Role.team(ADMIN_TEAM_ID))];
+  const collection = await ensureResource(
+    () => databases.getCollection(DATABASE_ID, DISCOUNTS_ID),
+    () => databases.createCollection(DATABASE_ID, DISCOUNTS_ID, 'Discounts', permissions, false)
+  );
+  await databases.updateCollection(DATABASE_ID, DISCOUNTS_ID, collection.name, permissions, false, true, true);
+  await ensureAttribute(() => databases.createStringAttribute(DATABASE_ID, DISCOUNTS_ID, 'targetType', 16, true));
+  await ensureAttribute(() => databases.createStringAttribute(DATABASE_ID, DISCOUNTS_ID, 'targetIds', 64, true, undefined, true));
+  await ensureAttribute(() => databases.createFloatAttribute(DATABASE_ID, DISCOUNTS_ID, 'percentage', true));
+  await ensureAttribute(() => databases.createBooleanAttribute(DATABASE_ID, DISCOUNTS_ID, 'active', true));
+  await ensureAttribute(() => databases.createStringAttribute(DATABASE_ID, DISCOUNTS_ID, 'createdAt', 64, true));
+  await waitForAttributes(DISCOUNTS_ID, ['targetType', 'targetIds', 'percentage', 'active', 'createdAt']);
+  console.log(`Configured ${DISCOUNTS_ID}: public read, team:${ADMIN_TEAM_ID} mutations.`);
 }
 
 async function waitForAttributes(collectionId: string, required: string[]): Promise<void> {
@@ -130,6 +147,7 @@ async function seed(): Promise<void> {
   console.log(`Applied product collection permissions: read(any), create/update/delete(team:${ADMIN_TEAM_ID}); document security disabled.`);
   await createAttributes();
   await ensureAuditLogs();
+  await ensureDiscounts();
   const bucketPermissions = [Permission.read(Role.any()), Permission.create(Role.team(ADMIN_TEAM_ID)), Permission.update(Role.team(ADMIN_TEAM_ID)), Permission.delete(Role.team(ADMIN_TEAM_ID))];
   let bucket;
   try { bucket = await storage.getBucket(BUCKET_ID); }

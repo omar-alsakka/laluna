@@ -500,3 +500,6 @@ main {
     font-size: clamp(1.08rem, 5.8vw, 1.42rem);
   }
 }
+.categories__grid .category-card { position: relative; }
+.discount-badge { position: absolute; z-index: 2; top: 12px; inset-inline-start: 12px; padding: 8px 11px; border: 1px solid #fff4; border-radius: 999px; background: #c62828; color: #fff; box-shadow: 0 5px 16px #8e101055; font-size: 12px; font-weight: 900; line-height: 1.15; }
+.featured-discount-price { display: flex; flex-wrap: wrap; align-items: center; gap: 5px; color: #ef8175; }.featured-discount-price del { color: var(--color-text-muted); font-size: .82em; }.featured-discount-price small { flex-basis: 100%; color: #ef8175; }

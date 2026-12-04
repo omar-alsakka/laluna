@@ -1,8 +1,12 @@
-import { computed, Injectable, signal } from '@angular/core';
+import { computed, inject, Injectable, signal } from '@angular/core';
 
 import { Product } from '../models/product.model';
 import { productName } from '../data/translations';
 import { Language } from './language.service';
+import { CatalogService } from './catalog.service';
+import { CatalogProduct } from '../models/product.model';
+
+export type OrderType = 'dine-in' | 'take-away';
 
 export interface CartItem {
   key: string;
@@ -23,11 +27,13 @@ const whatsappNumber = '963993448864';
 
 @Injectable({ providedIn: 'root' })
 export class CartService {
+  private readonly catalog = inject(CatalogService);
   readonly items = signal<CartItem[]>([]);
+  readonly orderType = signal<OrderType | null>(this.readOrderType());
   readonly lastAddedItem = signal<CartNotification | null>(null);
   readonly totalItems = computed(() => this.items().reduce((total, item) => total + item.quantity, 0));
   readonly totalPrice = computed(() =>
-    this.items().reduce((total, item) => total + item.product.price * item.quantity, 0)
+    this.items().reduce((total, item) => total + this.unitPrice(item) * item.quantity, 0)
   );
   private notificationTimeout: ReturnType<typeof setTimeout> | undefined;
 
@@ -87,7 +93,20 @@ export class CartService {
   }
 
   lineTotal(item: CartItem): number {
-    return item.product.price * item.quantity;
+    return this.unitPrice(item) * item.quantity;
+  }
+
+  discountFor(item: CartItem): number {
+    return this.orderType() === 'take-away' ? this.catalog.productDiscount(item.product as CatalogProduct) : 0;
+  }
+
+  unitPrice(item: CartItem): number {
+    return Math.round(item.product.price * (100 - this.discountFor(item)) / 100);
+  }
+
+  setOrderType(orderType: OrderType): void {
+    this.orderType.set(orderType);
+    try { localStorage.setItem('laluna-order-type', orderType); } catch { /* Optional session persistence. */ }
   }
 
   formatPrice(value: number): string {
@@ -102,14 +121,31 @@ export class CartService {
     const orderLines = this.items().map((item, index) => {
       const name = productName(item.product, item.categorySlug, language);
       const lineTotal = this.formatPrice(this.lineTotal(item));
-      return `${index + 1}. ${name} - ${language === 'ar' ? 'الكمية' : 'Qty'}: ${item.quantity} - ${lineTotal}`;
+      const discount = this.discountFor(item);
+      const discountText = discount ? ` (${language === 'ar' ? `خصم طلب خارجي ${discount}%` : `${discount}% Take Away discount`})` : '';
+      return `${index + 1}. ${name} - ${language === 'ar' ? 'الكمية' : 'Qty'}: ${item.quantity} - ${lineTotal}${discountText}`;
     });
 
+    const orderTypeText = this.orderType() === 'take-away'
+      ? language === 'ar' ? 'طلب خارجي (Take Away)' : 'Take Away'
+      : language === 'ar' ? 'داخل الكافيه (Dine-in)' : 'Dine-in';
+    const discountRates = [...new Set(this.items().map((item) => this.discountFor(item)).filter(Boolean))].sort((a, b) => b - a);
+    const discountSummary = discountRates.length
+      ? language === 'ar' ? `الخصومات المطبقة: ${discountRates.map((rate) => `${rate}%`).join('، ')}` : `Applied discounts: ${discountRates.map((rate) => `${rate}%`).join(', ')}`
+      : '';
+
     if (language === 'ar') {
-      return ['مرحبا، أريد الطلب من لالونا:', ...orderLines, `المجموع: ${this.formatPrice(this.totalPrice())}`].join('\n');
+      return ['مرحبا، أريد الطلب من لالونا:', `نوع الطلب: ${orderTypeText}`, discountSummary, ...orderLines, `المجموع: ${this.formatPrice(this.totalPrice())}`].filter(Boolean).join('\n');
     }
 
-    return ['Hello, I would like to order from La Luna:', ...orderLines, `Total: ${this.formatPrice(this.totalPrice())}`].join('\n');
+    return ['Hello, I would like to order from La Luna:', `Order type: ${orderTypeText}`, discountSummary, ...orderLines, `Total: ${this.formatPrice(this.totalPrice())}`].filter(Boolean).join('\n');
+  }
+
+  private readOrderType(): OrderType | null {
+    try {
+      const value = localStorage.getItem('laluna-order-type');
+      return value === 'dine-in' || value === 'take-away' ? value : null;
+    } catch { return null; }
   }
 
   private itemKey(productId: string): string {

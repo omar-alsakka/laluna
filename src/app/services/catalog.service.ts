@@ -1,6 +1,7 @@
 import { Injectable, computed, inject, signal } from '@angular/core';
 import { Models } from 'appwrite';
 import { Channel } from 'appwrite';
+import type { OrderType } from './cart.service';
 import { Category, CatalogProduct, Product } from '../models/product.model';
 import {
   APPWRITE_ADMIN_TEAM_ID, APPWRITE_BUCKET_ID, APPWRITE_CATEGORIES_ID, APPWRITE_DATABASE_ID,
@@ -27,6 +28,14 @@ export interface AuditLog extends Models.Document {
   localOnly?: boolean;
 }
 type AuditLogInput = Omit<AuditLog, keyof Models.Document | 'localOnly'>;
+export interface CatalogDiscount extends Models.Document {
+  targetType: 'category' | 'product';
+  targetIds: string[];
+  percentage: number;
+  active: boolean;
+  createdAt: string;
+}
+export type DiscountInput = Pick<CatalogDiscount, 'targetType' | 'targetIds' | 'percentage'>;
 
 @Injectable({ providedIn: 'root' })
 export class CatalogService {
@@ -37,6 +46,8 @@ export class CatalogService {
   readonly error = signal('');
   readonly session = signal<Models.User<Models.Preferences> | null>(null);
   readonly categoryRows = signal<CategoryDocument[]>([]);
+  readonly discounts = signal<CatalogDiscount[]>([]);
+  readonly pendingOrderChoice = signal<string | null>(null);
   readonly ready = computed(() => !this.loading());
   private catalogRequest: Promise<void> | null = null;
   private realtimeUnsubscribe: (() => void) | null = null;
@@ -57,7 +68,8 @@ export class CatalogService {
     if (!this.realtimeUnsubscribe) {
       const channels = [
         Channel.database(APPWRITE_DATABASE_ID).collection(APPWRITE_PRODUCTS_ID).document().toString(),
-        Channel.database(APPWRITE_DATABASE_ID).collection(APPWRITE_CATEGORIES_ID).document().toString()
+        Channel.database(APPWRITE_DATABASE_ID).collection(APPWRITE_CATEGORIES_ID).document().toString(),
+        Channel.database(APPWRITE_DATABASE_ID).collection('discounts').document().toString()
       ];
       this.realtimeUnsubscribe = this.appwrite.client.subscribe(channels, () => {
         if (this.realtimeTimer) clearTimeout(this.realtimeTimer);
@@ -83,13 +95,21 @@ export class CatalogService {
     if (!this.appwrite) { this.error.set('Appwrite is available only in the browser.'); return; }
     this.loading.set(true); this.error.set('');
     try {
-      const [categoryList, productList] = await Promise.all([
+      const [categoryList, productList, discountList] = await Promise.all([
         this.appwrite.databases.listDocuments<CategoryDocument>(APPWRITE_DATABASE_ID, APPWRITE_CATEGORIES_ID, [Query.limit(100)]),
-        this.appwrite.databases.listDocuments<ProductDocument>(APPWRITE_DATABASE_ID, APPWRITE_PRODUCTS_ID, [Query.limit(500)])
+        this.appwrite.databases.listDocuments<ProductDocument>(APPWRITE_DATABASE_ID, APPWRITE_PRODUCTS_ID, [Query.limit(500)]),
+        this.appwrite.databases.listDocuments<CatalogDiscount>(APPWRITE_DATABASE_ID, 'discounts', [Query.limit(200)]).catch(() => ({ documents: this.localDiscounts() }))
       ]);
       this.categoryRows.set(categoryList.documents);
       const products = productList.documents.map((row) => this.mapProduct(row));
       this.products.set(products);
+      const localDiscounts = this.localDiscounts();
+      const discountMap = new Map(discountList.documents.map((discount) => [discount.$id, discount]));
+      for (const local of localDiscounts) {
+        const remote = discountMap.get(local.$id);
+        if (!remote || local.$updatedAt > remote.$updatedAt) discountMap.set(local.$id, local);
+      }
+      this.discounts.set([...discountMap.values()]);
       const bySlug = new Map<string, Category>(categoryList.documents.map((row) => [row.slug, {
         slug: row.slug, name: row.name, subtitle: row.subtitle, description: row.description, image: this.imageUrl(row.image), products: []
       }]));
@@ -107,6 +127,123 @@ export class CatalogService {
     ]);
     this.categoryRows.set(categoryList.documents);
     this.products.set(productList.documents.map((row) => this.mapProduct(row)));
+    await this.loadDiscounts();
+  }
+
+  async loadDiscounts(): Promise<void> {
+    try {
+      const { documents } = await this.requireAppwrite().databases.listDocuments<CatalogDiscount>(APPWRITE_DATABASE_ID, 'discounts', [Query.limit(200)]);
+      const local = this.localDiscounts();
+      const merged = new Map(documents.map((entry) => [entry.$id, entry]));
+      for (const entry of local) {
+        const remote = merged.get(entry.$id);
+        if (!remote || entry.$updatedAt > remote.$updatedAt) merged.set(entry.$id, entry);
+      }
+      this.discounts.set([...merged.values()]);
+    } catch {
+      try { this.discounts.set(JSON.parse(localStorage.getItem('laluna-discounts-backup') ?? '[]') as CatalogDiscount[]); }
+      catch { this.discounts.set([]); }
+    }
+  }
+
+  productDiscount(product: CatalogProduct): number {
+    return this.discounts().filter((discount) => discount.active && (
+      discount.targetType === 'product' && discount.targetIds.includes(product.id) ||
+      discount.targetType === 'category' && discount.targetIds.includes(product.categorySlug)
+    )).reduce((max, discount) => Math.max(max, discount.percentage), 0);
+  }
+
+  categoryDiscount(categorySlug: string): number {
+    const categoryDiscount = this.discounts().filter((discount) => discount.active && discount.targetType === 'category' && discount.targetIds.includes(categorySlug)).reduce((max, discount) => Math.max(max, discount.percentage), 0);
+    const productDiscount = this.products().filter((product) => product.categorySlug === categorySlug).reduce((max, product) => Math.max(max, this.productDiscount(product)), 0);
+    return Math.max(categoryDiscount, productDiscount);
+  }
+
+  requestOrderChoice(categorySlug: string): void {
+    this.pendingOrderChoice.set(categorySlug);
+  }
+
+  async saveDiscount(input: DiscountInput): Promise<void> {
+    if (!input.targetIds.length || !Number.isFinite(input.percentage) || input.percentage <= 0 || input.percentage >= 100) throw new Error('نسبة الخصم يجب أن تكون بين 1 و99%.');
+    const id = ID.unique();
+    const now = new Date().toISOString();
+    const data = { ...input, active: true, createdAt: now };
+    try {
+      await this.requireAppwrite().databases.createDocument(APPWRITE_DATABASE_ID, 'discounts', id, data);
+      const names = this.discountTargetNames(input);
+      await this.recordAudit({ action: 'create', productName: 'خصم Take Away', categoryName: names, details: `خصم ${input.percentage}% على ${input.targetType === 'category' ? 'التصنيفات' : 'المنتجات'}: ${names}`, adminName: this.adminName(), createdAt: now });
+      const current = this.localDiscounts();
+      const saved = { ...data, $id: id, $collectionId: 'discounts', $databaseId: APPWRITE_DATABASE_ID, $createdAt: now, $updatedAt: now, $permissions: [], $sequence: '0' } as CatalogDiscount;
+      try { localStorage.setItem('laluna-discounts-backup', JSON.stringify([...current.filter((item) => item.$id !== id), saved])); } catch { /* Local fallback is best effort. */ }
+    } catch {
+      const backups = this.localDiscounts();
+      const local = { ...data, $id: id, $collectionId: 'discounts', $databaseId: APPWRITE_DATABASE_ID, $createdAt: now, $updatedAt: now, $permissions: [], $sequence: '0' } as CatalogDiscount;
+      backups.push(local);
+      try { localStorage.setItem('laluna-discounts-backup', JSON.stringify(backups)); } catch { /* Local fallback is best effort. */ }
+      this.discounts.set(backups);
+      await this.recordAudit({ action: 'create', productName: 'خصم Take Away', categoryName: this.discountTargetNames(input), details: `خصم ${input.percentage}% على: ${this.discountTargetNames(input)}.`, adminName: this.adminName(), createdAt: now });
+    }
+    await this.loadDiscounts();
+  }
+
+  async updateDiscount(discount: CatalogDiscount, input: DiscountInput): Promise<void> {
+    const now = new Date().toISOString();
+    try {
+      await this.requireAppwrite().databases.updateDocument(APPWRITE_DATABASE_ID, 'discounts', discount.$id, { ...input, active: true });
+      const targetNames = this.discountTargetNames(input);
+      await this.recordAudit({ action: 'update', productName: 'خصم Take Away', categoryName: targetNames, details: `تغيير الخصم من ${discount.percentage}% إلى ${input.percentage}% على: ${targetNames}.`, adminName: this.adminName(), createdAt: now });
+    } catch {
+      const backup = this.localDiscounts().map((item) => item.$id === discount.$id ? { ...item, ...input } : item);
+      try { localStorage.setItem('laluna-discounts-backup', JSON.stringify(backup)); } catch { /* Local fallback is best effort. */ }
+      this.discounts.set(backup);
+      await this.recordAudit({ action: 'update', productName: 'خصم Take Away', categoryName: this.discountTargetNames(input), details: `تغيير الخصم إلى ${input.percentage}% على: ${this.discountTargetNames(input)}.`, adminName: this.adminName(), createdAt: now });
+    }
+    await this.loadDiscounts();
+  }
+
+  async replaceDiscount(discount: CatalogDiscount, input: DiscountInput): Promise<void> {
+    const now = new Date().toISOString();
+    try {
+      await this.requireAppwrite().databases.updateDocument(APPWRITE_DATABASE_ID, 'discounts', discount.$id, { ...input, active: true });
+      const names = this.discountTargetNames(input);
+      await this.recordAudit({ action: 'update', productName: 'خصم Take Away', categoryName: names, details: `تم تعديل الخصم من ${discount.percentage}% إلى ${input.percentage}% على: ${names}.`, adminName: this.adminName(), createdAt: now });
+    } catch {
+      const backup = this.localDiscounts();
+      const local = { ...discount, ...input, active: true, $updatedAt: now };
+      const index = backup.findIndex((item) => item.$id === discount.$id);
+      if (index >= 0) backup[index] = local;
+      else backup.push(local);
+      try { localStorage.setItem('laluna-discounts-backup', JSON.stringify(backup)); } catch { /* Local fallback is best effort. */ }
+      this.discounts.set(backup);
+      const names = this.discountTargetNames(input);
+      await this.recordAudit({ action: 'update', productName: 'خصم Take Away', categoryName: names, details: `تعديل محلي للخصم إلى ${input.percentage}% على: ${names}.`, adminName: this.adminName(), createdAt: now });
+    }
+    await this.loadDiscounts();
+  }
+
+  async cancelDiscount(discount: CatalogDiscount): Promise<void> {
+    try {
+      await this.requireAppwrite().databases.updateDocument(APPWRITE_DATABASE_ID, 'discounts', discount.$id, { active: false });
+    } catch { /* An inactive Appwrite record is already durable and must not be deleted. */ }
+    const updated = { ...discount, active: false, $updatedAt: new Date().toISOString() };
+    const backups = this.localDiscounts();
+    const index = backups.findIndex((item) => item.$id === discount.$id);
+    if (index >= 0) backups[index] = updated; else backups.push(updated);
+    try { localStorage.setItem('laluna-discounts-backup', JSON.stringify(backups)); } catch { /* Local fallback is best effort. */ }
+    this.discounts.update((items) => items.map((item) => item.$id === discount.$id ? updated : item));
+    await this.recordAudit({ action: 'update', productName: 'خصم Take Away', categoryName: this.discountTargetNames(discount), details: `تم إلغاء الخصم ${discount.percentage}%.`, adminName: this.adminName(), createdAt: new Date().toISOString() });
+  }
+
+  async removeDiscount(discount: CatalogDiscount): Promise<void> { await this.cancelDiscount(discount); }
+
+  private discountTargetNames(input: Pick<CatalogDiscount, 'targetType' | 'targetIds'>): string {
+    if (input.targetType === 'category') return input.targetIds.map((id) => this.categoryRows().find((category) => category.slug === id)?.name ?? id).join('، ');
+    return input.targetIds.map((id) => this.products().find((product) => product.id === id)?.name ?? id).join('، ');
+  }
+
+  private localDiscounts(): CatalogDiscount[] {
+    try { return JSON.parse(localStorage.getItem('laluna-discounts-backup') ?? '[]') as CatalogDiscount[]; }
+    catch { return []; }
   }
 
   async saveProduct(input: ProductInput): Promise<void> {
@@ -151,7 +288,7 @@ export class CatalogService {
   async loadAuditLogs(): Promise<AuditLog[]> {
     const localLogs = this.localAuditLogs();
     try {
-      const { documents } = await this.requireAppwrite().databases.listDocuments<AuditLog>(APPWRITE_DATABASE_ID, 'audit-logs', [Query.orderDesc('createdAt'), Query.limit(500)]);
+      const { documents } = await this.requireAppwrite().databases.listDocuments<AuditLog>(APPWRITE_DATABASE_ID, 'audit-logs', [Query.limit(500)]);
       return [...documents, ...localLogs].sort((a, b) => b.createdAt.localeCompare(a.createdAt));
     } catch {
       return localLogs.sort((a, b) => b.createdAt.localeCompare(a.createdAt));

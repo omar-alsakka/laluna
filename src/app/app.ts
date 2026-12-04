@@ -5,12 +5,11 @@ import { filter, map, startWith } from 'rxjs';
 
 import { Navbar } from './components/navbar/navbar';
 import { Footer } from './components/footer/footer';
-import { AppearanceSidebar } from './components/appearance-sidebar/appearance-sidebar';
 import { ThemeService } from './services/theme.service';
 
 @Component({
   selector: 'app-root',
-  imports: [Navbar, Footer, RouterOutlet, AppearanceSidebar],
+  imports: [Navbar, Footer, RouterOutlet],
   templateUrl: './app.html',
   styleUrl: './app.scss'
 })

@@ -2,7 +2,7 @@ import { Component, computed, effect, inject, signal } from '@angular/core';
 import { DatePipe } from '@angular/common';
 import { FormsModule } from '@angular/forms';
 import { CatalogProduct } from '../../models/product.model';
-import { AuditLog, CatalogService, ProductInput } from '../../services/catalog.service';
+import { AuditLog, CatalogDiscount, CatalogService, ProductInput } from '../../services/catalog.service';
 
 @Component({
   selector: 'app-admin-page',
@@ -16,11 +16,24 @@ export class AdminPage {
   protected readonly message = signal('');
   protected readonly form = signal<ProductInput>(this.emptyForm());
   protected readonly imagePreview = signal('');
+  protected readonly darkMode = signal(this.readDarkMode());
   protected readonly selectedCategoryId = signal('');
   protected readonly search = signal('');
   protected readonly productModalOpen = signal(false);
   protected readonly auditModalOpen = signal(false);
   protected readonly auditLogs = signal<AuditLog[]>([]);
+  protected readonly activeTab = signal<'catalog' | 'discounts'>('catalog');
+  protected readonly discountTargetType = signal<'category' | 'product'>('category');
+  protected readonly discountTargetIds = signal<string[]>([]);
+  protected readonly discountPercentage = signal(0);
+  protected readonly editingDiscount = signal<CatalogDiscount | null>(null);
+  protected readonly discountSelectionIsEditing = signal(false);
+  protected readonly discountSearch = signal('');
+  protected readonly activeDiscounts = computed(() => this.catalog.discounts().filter((discount) => discount.active));
+  protected readonly visibleProducts = computed(() => {
+    const term = this.discountSearch().trim().toLocaleLowerCase();
+    return this.catalog.products().filter((product) => !term || `${product.name} ${product.categoryName}`.toLocaleLowerCase().includes(term));
+  });
   protected readonly filteredProducts = computed(() => {
     const term = this.search().trim().toLocaleLowerCase();
     return this.catalog.products().filter((product) => {
@@ -33,10 +46,20 @@ export class AdminPage {
 
   constructor() {
     effect(() => {
+      try { localStorage.setItem('laluna-admin-dark-mode', String(this.darkMode())); } catch { /* Optional preference persistence. */ }
+    });
+    effect(() => {
       const session = this.catalog.session();
       if (session) { void this.refresh(); this.catalog.startRealtime(); }
       else { this.catalog.stopRealtime(); this.catalog.products.set([]); this.catalog.categoryRows.set([]); }
     });
+  }
+
+  protected toggleDarkMode(): void { this.darkMode.update((enabled) => !enabled); }
+
+  private readDarkMode(): boolean {
+    try { return localStorage.getItem('laluna-admin-dark-mode') === 'true'; }
+    catch { return false; }
   }
 
   ngOnDestroy(): void { this.catalog.stopRealtime(); }
@@ -66,6 +89,82 @@ export class AdminPage {
     this.auditLogs.set(await this.catalog.loadAuditLogs());
     this.auditModalOpen.set(true);
   }
+
+  protected async setTab(tab: 'catalog' | 'discounts'): Promise<void> {
+    this.activeTab.set(tab);
+    if (tab === 'discounts') await this.catalog.loadDiscounts();
+    if (tab === 'catalog') { this.selectedCategoryId.set(''); this.search.set(''); this.clearDiscountEdit(); }
+  }
+
+  protected async setDiscountTargetType(type: 'category' | 'product'): Promise<void> {
+    this.discountTargetType.set(type);
+    this.discountTargetIds.set([]);
+    this.discountSelectionIsEditing.set(false);
+    this.editingDiscount.set(null);
+  }
+
+  protected showDiscountForm(): void { this.clearDiscountEdit(); }
+
+  protected async reloadAudit(): Promise<void> { this.auditLogs.set(await this.catalog.loadAuditLogs()); }
+
+  protected toggleDiscountTarget(id: string, checked: boolean): void {
+    this.discountTargetIds.update((ids) => checked ? [...new Set([...ids, id])] : ids.filter((item) => item !== id));
+  }
+
+  protected isDiscountTargetSelected(id: string): boolean { return this.discountTargetIds().includes(id); }
+
+  protected async saveDiscount(): Promise<void> {
+    if (!this.discountTargetIds().length || this.discountPercentage() <= 0 || this.discountPercentage() >= 100) {
+      this.message.set('اختر هدفاً واحداً على الأقل وأدخل نسبة بين 1 و99%.');
+      return;
+    }
+    this.busy.set(true); this.message.set('');
+    try {
+      const input = { targetType: this.discountTargetType(), targetIds: this.discountTargetIds(), percentage: this.discountPercentage() };
+      const selectedExisting = this.discountSelectionIsEditing()
+        ? this.editingDiscount()
+        : this.catalog.discounts().find((item) => item.active && item.targetType === input.targetType && item.targetIds.slice().sort().join('|') === input.targetIds.slice().sort().join('|'));
+      if (selectedExisting) await this.catalog.replaceDiscount(selectedExisting, input);
+      else await this.catalog.saveDiscount(input);
+      this.discountTargetIds.set([]); this.discountPercentage.set(0); this.editingDiscount.set(null); this.discountSelectionIsEditing.set(false); this.message.set('تم حفظ الخصم وتسجيل الحركة.');
+    } catch (error) { this.message.set(this.errorText(error)); }
+    finally { this.busy.set(false); }
+  }
+
+  protected async cancelDiscount(discount: CatalogDiscount): Promise<void> {
+    this.busy.set(true);
+    try { await this.catalog.cancelDiscount(discount); this.message.set('تم إلغاء الخصم وتسجيل الحركة.'); }
+    catch (error) { this.message.set(this.errorText(error)); }
+    finally { this.busy.set(false); }
+  }
+
+  protected discountTargetLabel(discount: CatalogDiscount): string {
+    return discount.targetIds.map((id) => discount.targetType === 'category'
+      ? this.catalog.categoryRows().find((item) => item.slug === id)?.name ?? id
+      : this.catalog.products().find((item) => item.id === id)?.name ?? id).join('، ');
+  }
+
+  protected startEditDiscount(discount: CatalogDiscount): void {
+    this.discountTargetType.set(discount.targetType);
+    this.discountTargetIds.set([...discount.targetIds]);
+    this.discountPercentage.set(discount.percentage);
+    this.editingDiscount.set(discount);
+    this.discountSelectionIsEditing.set(true);
+    this.activeTab.set('discounts');
+  }
+
+  protected backToCatalog(): void {
+    this.selectedCategoryId.set('');
+    this.search.set('');
+  }
+
+  protected discountActionLabel(action: string): string {
+    if (action === 'create') return 'إضافة';
+    if (action === 'delete') return 'حذف';
+    return 'تعديل';
+  }
+
+  protected clearDiscountEdit(): void { this.discountTargetIds.set([]); this.discountPercentage.set(0); this.editingDiscount.set(null); this.discountSelectionIsEditing.set(false); }
 
   protected update<K extends keyof ProductInput>(key: K, value: ProductInput[K]): void {
     this.form.update((form) => ({ ...form, [key]: value }));
@@ -133,7 +232,7 @@ export class AdminPage {
   protected auditAction(action: AuditLog['action']): string { return action === 'create' ? 'إضافة' : action === 'update' ? 'تعديل' : 'حذف'; }
 
   private async refresh(): Promise<void> {
-    try { await this.catalog.loadAdminData(); }
+    try { await this.catalog.loadAdminData(); await this.catalog.loadAuditLogs(); }
     catch (error) { this.message.set(this.errorText(error)); }
   }
 

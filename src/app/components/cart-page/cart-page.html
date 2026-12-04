@@ -2,6 +2,7 @@
   <header class="cart-hero">
     <p>{{ languageService.isArabic() ? 'طلباتك' : 'Your Order' }}</p>
     <h1>{{ languageService.isArabic() ? 'السلة' : 'Cart' }}</h1>
+    <div class="cart-order-type"><button type="button" [class.active]="cart.orderType() === 'dine-in'" (click)="cart.setOrderType('dine-in')">{{ languageService.isArabic() ? 'داخل الكافيه' : 'Dine-in' }}</button><button type="button" [class.active]="cart.orderType() === 'take-away'" (click)="cart.setOrderType('take-away')">{{ languageService.isArabic() ? 'طلب خارجي' : 'Take Away' }}</button></div>
   </header>
 
   @if (cart.items().length) {
@@ -14,7 +15,8 @@
             <div class="cart-item__body">
               <span class="cart-item__category">{{ languageService.isArabic() ? item.categoryName : categoryNames[item.categorySlug] }}</span>
               <h2>{{ productName(item.product, item.categorySlug, languageService.language()) }}</h2>
-              <strong>{{ cart.formatPrice(item.product.price) }}</strong>
+              @if (cart.discountFor(item)) { <strong class="cart-discount"><del>{{ cart.formatPrice(item.product.price) }}</del> {{ cart.formatPrice(cart.unitPrice(item)) }} <small>{{ languageService.isArabic() ? 'طلب خارجي' : 'Take Away' }} {{ cart.discountFor(item) }}%</small></strong> }
+              @else { <strong>{{ cart.formatPrice(item.product.price) }}</strong> }
             </div>
 
             <div class="quantity-control" [attr.aria-label]="languageService.isArabic() ? 'تعديل الكمية' : 'Update quantity'">

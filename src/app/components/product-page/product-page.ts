@@ -45,6 +45,8 @@ export class ProductPage implements OnInit, OnDestroy {
 
   protected readonly category = computed(() => this.catalog.categories().find((item) => item.slug === this.params().categorySlug));
   protected readonly product = computed(() => this.catalog.products().find((item) => item.categorySlug === this.params().categorySlug && item.id === this.params().productId));
+  protected readonly productDiscount = computed(() => this.product() ? this.catalog.productDiscount(this.product()!) : 0);
+  protected readonly discountedPrice = computed(() => Math.round((this.product()?.price ?? 0) * (100 - this.productDiscount()) / 100));
 
   ngOnInit(): void { void this.catalog.loadCatalog(); this.catalog.startRealtime(); }
   ngOnDestroy(): void { this.catalog.stopRealtime(); }
@@ -72,4 +74,6 @@ export class ProductPage implements OnInit, OnDestroy {
 
     this.cart.addItem(selectedCategory.slug, selectedCategory.name, selectedProduct, this.quantity());
   }
+
+  protected changeOrderType(type: 'dine-in' | 'take-away'): void { this.cart.setOrderType(type); }
 }

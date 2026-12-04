@@ -1,8 +1,13 @@
-<main class="admin" dir="rtl">
+<main class="admin" dir="rtl" [class.admin--dark]="darkMode()">
   <header class="admin__header">
     <div><p class="eyebrow">لالونا كوفي</p><h1>إدارة المنتجات</h1></div>
     @if (catalog.session()) {
       <div class="header-actions">
+        <button type="button" class="theme-toggle" [attr.aria-pressed]="darkMode()" (click)="toggleDarkMode()">
+          <span class="theme-toggle__icon" aria-hidden="true">{{ darkMode() ? '☼' : '☾' }}</span>
+          <span>{{ darkMode() ? 'الوضع الفاتح' : 'الوضع الداكن' }}</span>
+        </button>
+        <button type="button" class="button button--quiet" (click)="activeTab.set('discounts')">الخصومات</button>
         <button type="button" class="button button--quiet" (click)="openAudit()">سجل التعديلات</button>
         <button type="button" class="button button--quiet" (click)="logout()">تسجيل الخروج</button>
       </div>
@@ -20,6 +25,12 @@
       <p class="notice">يجب أن يكون الحساب عضواً نشطاً في فريق إدارة Appwrite.</p>
     </section>
   } @else {
+      <nav class="admin-tabs" aria-label="إدارة الكتالوج">
+      <button type="button" [class.active]="activeTab() === 'catalog'" (click)="setTab('catalog')">المنتجات والتصنيفات</button>
+      <button type="button" [class.active]="activeTab() === 'discounts'" (click)="setTab('discounts')">الخصومات</button>
+    </nav>
+
+    @if (activeTab() === 'catalog') {
     <section class="toolbar">
       <label class="search"><span>بحث في جميع المنتجات</span><input type="search" [ngModel]="search()" (ngModelChange)="search.set($event)" name="catalogSearch" placeholder="اسم المنتج أو التصنيف أو المكونات..." /></label>
       <button type="button" class="button" (click)="addProduct()">＋ إضافة منتج جديد</button>
@@ -68,6 +79,33 @@
         </div>
       </section>
     }
+    } @else {
+      <section class="panel discount-manager">
+        <div class="section-title"><div><p class="eyebrow">طلب خارجي · Take Away</p><h2>إدارة الخصومات</h2></div><button type="button" class="button" (click)="showDiscountForm()">＋ خصم جديد</button></div>
+        <div class="discount-form">
+          <label>نوع الخصم<select [ngModel]="discountTargetType()" (ngModelChange)="setDiscountTargetType($event)" name="discountTargetType"><option value="category">على تصنيفات</option><option value="product">على منتجات</option></select></label>
+          <label>نسبة الخصم (%)<input type="number" min="1" max="99" [ngModel]="discountPercentage()" (ngModelChange)="discountPercentage.set(+$event)" name="discountPercentage" /></label>
+          @if (discountTargetType() === 'product') { <label class="wide">بحث عن منتج<input type="search" [ngModel]="discountSearch()" (ngModelChange)="discountSearch.set($event)" name="discountSearch" placeholder="اكتب اسم المنتج أو التصنيف" /></label> }
+          <fieldset class="target-picker wide"><legend>{{ discountTargetType() === 'category' ? 'اختر تصنيفاً أو أكثر' : 'اختر منتجاً أو أكثر' }}</legend>
+            @if (discountTargetType() === 'category') {
+              @for (category of catalog.categoryRows(); track category.$id) { <label class="target-option"><input type="checkbox" [checked]="isDiscountTargetSelected(category.slug)" (change)="toggleDiscountTarget(category.slug, $any($event.target).checked)" /><span>{{ category.name }}</span><small>{{ category.subtitle }}</small></label> }
+            } @else {
+              @for (product of visibleProducts(); track product.id) { <label class="target-option"><input type="checkbox" [checked]="isDiscountTargetSelected(product.id)" (change)="toggleDiscountTarget(product.id, $any($event.target).checked)" /><img [src]="catalog.imageUrl(product.image)" [alt]="" /><span>{{ product.name }}</span><small>{{ product.categoryName }}</small></label> }
+            }
+          </fieldset>
+          <div class="discount-form-actions"><button type="button" class="button" [disabled]="busy()" (click)="saveDiscount()">{{ busy() ? 'جارٍ الحفظ...' : discountSelectionIsEditing() ? 'حفظ تعديل الخصم' : 'حفظ الخصم' }}</button>@if (discountSelectionIsEditing()) { <button type="button" class="button button--quiet" (click)="clearDiscountEdit()">إلغاء التعديل</button> }</div>
+        </div>
+      </section>
+      <section class="catalog-section">
+        <div class="section-title"><div><p class="eyebrow">العروض السارية</p><h2>الخصومات الحالية <span>{{ activeDiscounts().length }}</span></h2></div></div>
+        <div class="discount-list">
+          @for (discount of activeDiscounts(); track discount.$id) {
+            <article class="discount-row"><strong class="discount-rate">{{ discount.percentage }}%</strong><div><b>{{ discount.targetType === 'category' ? 'خصم على تصنيفات' : 'خصم على منتجات' }}</b><p>{{ discountTargetLabel(discount) }}</p></div><button type="button" class="text-button" (click)="startEditDiscount(discount)">تعديل</button><button type="button" class="text-button text-button--danger" [disabled]="busy()" (click)="cancelDiscount(discount)">إلغاء الخصم</button></article>
+          }
+          @empty { <p class="notice">لا توجد خصومات نشطة.</p> }
+        </div>
+      </section>
+    }
   }
 
   @if (productModalOpen()) {
@@ -93,7 +131,7 @@
   @if (auditModalOpen()) {
     <div class="modal-backdrop" (click)="auditModalOpen.set(false)" (keydown.escape)="auditModalOpen.set(false)">
       <section class="modal audit-modal panel" role="dialog" aria-modal="true" aria-labelledby="audit-title" (click)="$event.stopPropagation()">
-        <header class="modal__header"><div><p class="eyebrow">سجل دائم وغير قابل للحذف</p><h2 id="audit-title">سجل التعديلات</h2></div><button type="button" class="close-button" aria-label="إغلاق" (click)="auditModalOpen.set(false)">×</button></header>
+        <header class="modal__header"><div><p class="eyebrow">سجل دائم وغير قابل للحذف</p><h2 id="audit-title">سجل التعديلات</h2></div><div><button type="button" class="text-button" (click)="reloadAudit()">تحديث</button><button type="button" class="close-button" aria-label="إغلاق" (click)="auditModalOpen.set(false)">×</button></div></header>
         <div class="audit-list">
           @for (log of auditLogs(); track log.$id) {
             <article class="audit-entry">

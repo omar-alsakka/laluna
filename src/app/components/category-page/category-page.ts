@@ -39,9 +39,21 @@ export class CategoryPage implements OnInit, OnDestroy {
 
   protected readonly category = computed(() => this.catalog.categories().find((category) => category.slug === this.slug()));
   protected readonly quantities = signal<Record<string, number>>({});
+  protected readonly orderChoiceOpen = signal(false);
 
-  ngOnInit(): void { void this.catalog.loadCatalog(); this.catalog.startRealtime(); }
+  ngOnInit(): void {
+    void this.catalog.loadCatalog().then(() => {
+      if (this.catalog.categoryDiscount(this.slug()) > 0 && !this.cart.orderType()) this.orderChoiceOpen.set(true);
+    });
+    this.catalog.startRealtime();
+  }
   ngOnDestroy(): void { this.catalog.stopRealtime(); }
+
+  protected chooseOrderType(type: 'dine-in' | 'take-away'): void { this.cart.setOrderType(type); this.orderChoiceOpen.set(false); }
+  protected changeOrderType(type: 'dine-in' | 'take-away'): void { this.cart.setOrderType(type); }
+  protected effectiveDiscount(product: Product): number { return this.catalog.productDiscount(product as import('../../models/product.model').CatalogProduct); }
+  protected priceAfterDiscount(product: Product): number { return Math.round(product.price * (100 - this.effectiveDiscount(product)) / 100); }
+  protected highestDiscount(): number { return this.catalog.categoryDiscount(this.slug()); }
 
   protected addToCart(event: Event, product: Product): void {
     event.preventDefault();
