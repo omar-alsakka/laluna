@@ -8,7 +8,7 @@ import { FirebaseServices, getFirebaseServices } from './firebase-client';
 
 export const ADMIN_EMAILS = ['abidal5366@gmail.com', 'lindasulimanstar@gmail.com'];
 
-export interface CatalogCategory extends Category { id: string; $id: string; sortOrder: number }
+export interface CatalogCategory extends Category { id: string; $id: string; sortOrder: number; parentId?: string }
 export interface ProductInput { id?: string; category_id: string; name: string; price: number; image: string; description: string; ingredients: string[]; featured: boolean }
 export interface CatalogDiscount { id: string; $id?: string; targetType: 'category' | 'product'; targetIds: string[]; percentage: number; active: boolean; createdAt?: unknown }
 export interface AuditLog { id: string; $id?: string; action: 'create' | 'update' | 'delete' | 'discount'; productName: string; categoryName: string; details: string; adminName: string; createdAt: Date }
@@ -107,10 +107,10 @@ export class CatalogService {
     await this.reloadCatalog();
   }
 
-  async saveCategory(input: { id?: string; name: string; subtitle: string; description: string; image: string }): Promise<void> {
+  async saveCategory(input: { id?: string; name: string; subtitle: string; description: string; image: string; parentId?: string }): Promise<void> {
     const db = this.requireAdminDb();
     const categoryId = input.id ?? (input.name.toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '') || crypto.randomUUID());
-    const payload = { slug: categoryId, name: input.name, subtitle: input.subtitle, description: input.description, image: this.imageUrl(input.image), sortOrder: this.categories().length };
+    const payload = { slug: categoryId, name: input.name, subtitle: input.subtitle, description: input.description, image: this.imageUrl(input.image), sortOrder: this.categories().length, parentId: input.parentId || null };
     await setDoc(doc(db, 'categories', categoryId), payload, { merge: true });
     await this.audit(input.id ? 'update' : 'create', input.name, input.name, 'تعديل بيانات التصنيف');
     await this.reloadCatalog();
@@ -121,6 +121,17 @@ export class CatalogService {
     if (!product) return;
     await deleteDoc(doc(this.requireAdminDb(), 'products', id));
     await this.audit('delete', product.name, product.categoryName, 'حذف المنتج');
+    await this.reloadCatalog();
+  }
+
+  async deleteCategory(id: string): Promise<void> {
+    const category = this.categories().find((item) => item.id === id);
+    if (!category) return;
+    const children = this.categories().filter((item) => item.parentId === id);
+    const products = this.products().filter((item) => item.categoryId === id || item.categorySlug === category.slug);
+    if (children.length || products.length) throw new Error('لا يمكن حذف تصنيف يحتوي على تصنيفات فرعية أو منتجات. انقلها أو احذفها أولاً.');
+    await deleteDoc(doc(this.requireAdminDb(), 'categories', id));
+    await this.audit('delete', category.name, category.name, 'حذف التصنيف');
     await this.reloadCatalog();
   }
 

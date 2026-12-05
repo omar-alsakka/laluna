@@ -16,6 +16,7 @@ export interface Category {
   description: string;
   image: string;
   products: Product[];
+  parentId?: string;
 }
 
 export interface CatalogProduct extends Product {

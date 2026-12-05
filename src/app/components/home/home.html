@@ -52,7 +52,7 @@
 
     <div class="categories__grid">
       @for (category of categories(); track category.slug) {
-        <a class="category-card" [routerLink]="['/category', category.slug]" (click)="openCategory($event, category.slug)">
+        <a class="category-card" [routerLink]="['/category', category.slug]">
           @if (catalog.categoryDiscount(category.slug); as discount) { <span class="discount-badge">{{ languageService.isArabic() ? 'طلب خارجي' : 'Take Away' }} {{ discount }}%</span> }
           <span class="category-card__image-wrap">
             <img [src]="category.image" [alt]="languageService.isArabic() ? category.name : categoryNames[category.slug]" class="category-card__image" />
@@ -65,15 +65,4 @@
       }
     </div>
   </section>
-  <div class="order-type-switch home-order-type-switch"><span>{{ languageService.isArabic() ? 'نوع الطلب' : 'Order type' }}</span><button type="button" [class.active]="cart.orderType() === 'dine-in'" (click)="changeOrderType('dine-in')">{{ languageService.isArabic() ? 'داخل الكافيه' : 'Dine-in' }}</button><button type="button" [class.active]="cart.orderType() === 'take-away'" (click)="changeOrderType('take-away')">{{ languageService.isArabic() ? 'طلب خارجي' : 'Take Away' }}</button></div>
-  @if (catalog.pendingOrderChoice(); as slug) {
-    <div class="order-modal-backdrop" role="presentation">
-      <section class="order-modal" role="dialog" aria-modal="true" [attr.aria-label]="languageService.isArabic() ? 'اختر نوع الطلب' : 'Choose order type'">
-        <p>{{ languageService.isArabic() ? 'قبل استعراض القائمة' : 'Before browsing the menu' }}</p>
-        <h2>{{ languageService.isArabic() ? 'كيف تفضّل طلبك؟' : 'How would you like your order?' }}</h2>
-        <button type="button" class="order-choice" (click)="chooseOrderType('dine-in')"><strong>{{ languageService.isArabic() ? 'داخل الكافيه' : 'Dine-in' }}</strong><span>{{ languageService.isArabic() ? 'السعر الأساسي بدون خصم' : 'Regular price, no discount' }}</span></button>
-        <button type="button" class="order-choice order-choice--discount" (click)="chooseOrderType('take-away')"><strong>{{ languageService.isArabic() ? 'طلب خارجي' : 'Take Away' }}</strong><span>{{ languageService.isArabic() ? 'خصم يصل إلى' : 'Discount up to' }} {{ catalog.categoryDiscount(slug) }}%</span></button>
-      </section>
-    </div>
-  }
 </main>

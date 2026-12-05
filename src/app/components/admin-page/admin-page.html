@@ -54,6 +54,7 @@
         <div class="section-title"><div><p class="eyebrow">الكتالوج</p><h2>اختر تصنيفاً</h2></div><span class="muted">{{ catalog.categoryRows().length }} تصنيفات</span></div>
         <div class="category-grid">
           @for (category of catalog.categoryRows(); track category.id) {
+            @if (!category.parentId) {
             <div class="category-card-wrap">
             <button type="button" class="category-card" (click)="showCategory(category.id)">
               <img [src]="catalog.imageUrl(category.image)" [alt]="category.name" />
@@ -61,7 +62,18 @@
               <span class="category-card__arrow">←</span>
             </button>
             <button type="button" class="text-button category-edit-button" (click)="editCategory(category)">تعديل التصنيف</button>
+            @for (child of catalog.categoryRows(); track child.id) { @if (child.parentId === category.id) {
+              <div class="category-card-wrap category-card-wrap--child">
+                <button type="button" class="category-card" (click)="showCategory(child.id)">
+                  <img [src]="catalog.imageUrl(child.image)" [alt]="child.name" />
+                  <span class="category-card__details"><strong>{{ child.name }}</strong><small>{{ child.subtitle }} · تصنيف فرعي</small><b>{{ categoryCount(child.id) }} منتج</b></span>
+                  <span class="category-card__arrow">←</span>
+                </button>
+                <button type="button" class="text-button category-edit-button" (click)="editCategory(child)">تعديل التصنيف</button>
+              </div>
+            } }
             </div>
+            }
           }
         </div>
       </section>
@@ -125,7 +137,7 @@
           <label class="wide">الوصف<textarea rows="3" [ngModel]="form().description" (ngModelChange)="update('description', $event)" name="description"></textarea></label>
           <label class="wide">المكونات، افصل بينها بفاصلة<input [ngModel]="form().ingredients.join(', ')" (ngModelChange)="updateIngredients($event)" name="ingredients" /></label>
           <label class="check"><input type="checkbox" [ngModel]="form().featured" (ngModelChange)="update('featured', $event)" name="featured" /> منتج مميز</label>
-          <div class="form-actions"><button class="button" type="submit" [disabled]="busy()">{{ busy() ? 'جارٍ الحفظ...' : 'حفظ المنتج' }}</button><button type="button" class="button button--quiet" (click)="closeProductModal()">إلغاء</button></div>
+          <div class="form-actions"><button class="button" type="submit" [disabled]="busy()">{{ busy() ? 'جارٍ الحفظ...' : 'حفظ المنتج' }}</button>@if (form().id) { <button type="button" class="button button--danger" [disabled]="busy()" (click)="removeEditedProduct()">حذف المنتج</button> }<button type="button" class="button button--quiet" (click)="closeProductModal()">إلغاء</button></div>
         </form>
       </section>
     </div>
@@ -138,10 +150,11 @@
         <form class="product-form" (submit)="$event.preventDefault(); submitCategory()">
           <label>اسم التصنيف<input [ngModel]="categoryForm().name" (ngModelChange)="updateCategory('name', $event)" name="categoryName" required /></label>
           <label>العنوان بالإنجليزية<input [ngModel]="categoryForm().subtitle" (ngModelChange)="updateCategory('subtitle', $event)" name="categorySubtitle" required /></label>
+          <label class="wide">تصنيف رئيسي (اختياري)<select [ngModel]="categoryForm().parentId" (ngModelChange)="updateCategory('parentId', $event)" name="categoryParent"><option value="">تصنيف رئيسي</option>@for (category of catalog.categoryRows(); track category.id) { @if (category.id !== categoryEditingId() && !category.parentId) { <option [value]="category.id">{{ category.name }}</option> } }</select></label>
           <label class="wide">الوصف<textarea [ngModel]="categoryForm().description" (ngModelChange)="updateCategory('description', $event)" name="categoryDescription"></textarea></label>
           <label class="wide">{{ categoryEditingId() ? 'تغيير صورة التصنيف من الكمبيوتر' : 'اختر صورة التصنيف من الكمبيوتر' }}<input type="file" accept="image/*" (change)="uploadCategoryImage($event)" [required]="!categoryForm().image" /></label>
           @if (categoryForm().image) { <div class="image-preview wide"><img [src]="catalog.imageUrl(categoryForm().image)" [alt]="categoryForm().name || 'معاينة صورة التصنيف'" /><span>معاينة صورة التصنيف</span></div> }
-          <div class="form-actions"><button class="button" type="submit" [disabled]="busy()">حفظ التصنيف</button><button type="button" class="button button--quiet" (click)="categoryModalOpen.set(false)">إلغاء</button></div>
+          <div class="form-actions"><button class="button" type="submit" [disabled]="busy()">حفظ التصنيف</button>@if (categoryEditingId()) { <button type="button" class="button button--danger" [disabled]="busy()" (click)="removeEditedCategory()">حذف التصنيف</button> }<button type="button" class="button button--quiet" (click)="categoryModalOpen.set(false)">إلغاء</button></div>
         </form>
       </section>
     </div>

@@ -11,6 +11,7 @@ input, select, textarea { width: 100%; min-width: 0; border: 1px solid #dcd1c5; 
 input:focus, select:focus, textarea:focus { border-color: #a56c48; box-shadow: 0 0 0 3px #a56c4820; }
 .product-form { grid-template-columns: repeat(2, minmax(0, 1fr)); margin-top: 24px; }.wide, .form-actions { grid-column: 1 / -1; }.check { display: flex; align-items: center; gap: 10px; }.check input { width: 18px; height: 18px; accent-color: #865337; }
 .button { border: 0; border-radius: 10px; background: #795039; color: #fff; padding: 12px 20px; font: inherit; font-weight: 800; cursor: pointer; }.button:disabled { opacity: .6; cursor: wait; }.button--quiet { border: 1px solid #dcd1c5; background: transparent; color: #54473e; }
+.button--danger { background: #a33e36; }
 .notice { margin: 16px 0 0; color: #75685d; font-size: 14px; }.notice--floating { position: fixed; bottom: 20px; inset-inline: 20px; width: fit-content; margin: auto; padding: 12px 18px; border-radius: 10px; background: #fff; box-shadow: 0 8px 30px #0002; }
 .toolbar { margin: 28px 0; align-items: end; }.toolbar .search { flex: 1; max-width: 640px; }.catalog-section { margin: 34px 0; }.catalog-section > .section-title { margin-bottom: 18px; }.section-title h2 span { color: #a56c48; font-size: 15px; margin-inline-start: 5px; }.muted, .category-card small { color: #82776e; font-size: 13px; }
 .toolbar-actions { display: flex; flex-wrap: wrap; gap: 10px; }

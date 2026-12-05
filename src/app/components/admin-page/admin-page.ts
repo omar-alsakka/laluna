@@ -19,7 +19,7 @@ export class AdminPage {
   protected readonly darkMode = signal(this.readDarkMode());
   protected readonly selectedCategoryId = signal('');
   protected readonly categoryModalOpen = signal(false);
-  protected readonly categoryForm = signal({ name: '', subtitle: '', description: '', image: '' });
+  protected readonly categoryForm = signal({ name: '', subtitle: '', description: '', image: '', parentId: '' });
   protected readonly categoryEditingId = signal<string | undefined>(undefined);
   protected readonly search = signal('');
   protected readonly productModalOpen = signal(false);
@@ -83,8 +83,8 @@ export class AdminPage {
   }
 
   protected addProduct(): void { this.resetForm(); this.productModalOpen.set(true); }
-  protected addCategory(): void { this.categoryEditingId.set(undefined); this.categoryForm.set({ name: '', subtitle: '', description: '', image: '' }); this.categoryModalOpen.set(true); }
-  protected editCategory(category: import('../../services/catalog.service').CatalogCategory): void { this.categoryEditingId.set(category.id); this.categoryForm.set({ name: category.name, subtitle: category.subtitle, description: category.description, image: category.image }); this.categoryModalOpen.set(true); }
+  protected addCategory(): void { this.categoryEditingId.set(undefined); this.categoryForm.set({ name: '', subtitle: '', description: '', image: '', parentId: '' }); this.categoryModalOpen.set(true); }
+  protected editCategory(category: import('../../services/catalog.service').CatalogCategory): void { this.categoryEditingId.set(category.id); this.categoryForm.set({ name: category.name, subtitle: category.subtitle, description: category.description, image: category.image, parentId: category.parentId ?? '' }); this.categoryModalOpen.set(true); }
   protected async uploadCategoryImage(event: Event): Promise<void> {
     const input = event.target as HTMLInputElement;
     const file = input.files?.[0];
@@ -100,7 +100,7 @@ export class AdminPage {
   }
   protected updateCategory<K extends keyof ReturnType<typeof this.categoryForm>>(key: K, value: ReturnType<typeof this.categoryForm>[K]): void { this.categoryForm.update((form) => ({ ...form, [key]: value })); }
   protected async submitCategory(): Promise<void> {
-    const saved = await this.saveCategory(this.categoryForm().name, this.categoryForm().subtitle, this.categoryForm().description, this.categoryForm().image, this.categoryEditingId());
+    const saved = await this.saveCategory(this.categoryForm().name, this.categoryForm().subtitle, this.categoryForm().description, this.categoryForm().image, this.categoryEditingId(), this.categoryForm().parentId);
     if (saved) this.categoryModalOpen.set(false);
   }
   protected closeProductModal(): void { this.productModalOpen.set(false); this.resetForm(); }
@@ -126,10 +126,11 @@ export class AdminPage {
     this.editingDiscount.set(null);
   }
 
-  protected async saveCategory(name: string, subtitle: string, description: string, image: string, id?: string): Promise<boolean> {
+  protected async saveCategory(name: string, subtitle: string, description: string, image: string, id?: string, parentId?: string): Promise<boolean> {
     if (!name.trim() || !subtitle.trim() || !image.trim()) { this.message.set('أدخل اسم التصنيف والعنوان واختر صورة.'); return false; }
+    if (parentId === id) { this.message.set('لا يمكن جعل التصنيف تصنيفاً فرعياً لنفسه.'); return false; }
     this.busy.set(true);
-    try { await this.catalog.saveCategory({ id, name: name.trim(), subtitle: subtitle.trim(), description, image }); await this.refresh(); this.message.set('تم حفظ التصنيف وتسجيل الحركة.'); return true; }
+    try { await this.catalog.saveCategory({ id, name: name.trim(), subtitle: subtitle.trim(), description, image, parentId }); await this.refresh(); this.message.set('تم حفظ التصنيف وتسجيل الحركة.'); return true; }
     catch (error) { this.message.set(this.errorText(error)); return false; }
     finally { this.busy.set(false); }
   }
@@ -245,6 +246,29 @@ export class AdminPage {
     try { await this.catalog.deleteProduct(product.id); await this.refresh(); this.message.set('تم حذف المنتج وتسجيل الحركة.'); }
     catch (error) { this.message.set(this.errorText(error)); }
     finally { this.busy.set(false); }
+  }
+
+  protected async removeCategory(category: import('../../services/catalog.service').CatalogCategory): Promise<void> {
+    if (!window.confirm(`حذف التصنيف «${category.name}»؟ لا يمكن التراجع عن ذلك.`)) return;
+    this.busy.set(true); this.message.set('');
+    try { await this.catalog.deleteCategory(category.id); this.categoryModalOpen.set(false); this.selectedCategoryId.set(''); await this.refresh(); this.message.set('تم حذف التصنيف وتسجيل الحركة.'); }
+    catch (error) { this.message.set(this.errorText(error)); }
+    finally { this.busy.set(false); }
+  }
+
+  protected async removeEditedProduct(): Promise<void> {
+    const product = this.catalog.products().find((item) => item.id === this.form().id);
+    if (!product) return;
+    if (!window.confirm(`حذف المنتج «${product.name}»؟ لا يمكن التراجع عن ذلك.`)) return;
+    this.busy.set(true); this.message.set('');
+    try { await this.catalog.deleteProduct(product.id); await this.refresh(); this.closeProductModal(); this.message.set('تم حذف المنتج وتسجيل الحركة.'); }
+    catch (error) { this.message.set(this.errorText(error)); }
+    finally { this.busy.set(false); }
+  }
+
+  protected async removeEditedCategory(): Promise<void> {
+    const category = this.catalog.categoryRows().find((item) => item.id === this.categoryEditingId());
+    if (category) await this.removeCategory(category);
   }
 
   protected async logout(): Promise<void> {

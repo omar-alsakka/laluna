@@ -31,7 +31,7 @@
   width: 52px;
   height: 52px;
   object-fit: cover;
-  border: 2px solid var(--color-accent);
+  border: 2px solid #fed233;
   border-radius: 50%;
   box-shadow: 0 8px 22px rgba(0, 0, 0, 0.24);
 }
@@ -102,7 +102,7 @@
 .cart-link:hover,
 .cart-link.active {
   position: relative;
-  color: var(--color-accent) !important;
+  color: #fed233 !important;
   background: transparent !important;
 }
 
