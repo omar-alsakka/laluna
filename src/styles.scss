@@ -138,6 +138,11 @@ html.theme-default .category-hero::before {
   background: transparent;
 }
 
+.admin .price-import__table-wrap { max-height: 55vh; overflow: auto; margin: 10px 0; border: 1px solid #e8dfd4; border-radius: 12px; }
+.admin .price-import__table { width: 100%; border-collapse: collapse; text-align: right; white-space: nowrap; }
+.admin .price-import__table th, .admin .price-import__table td { padding: 6px; border-bottom: 1px solid #ece5dc; }
+.admin .price-import__table th { position: sticky; top: 0; background: #f5f1eb; }
+
 @media (max-width: 560px) {
   .section-shell {
     width: min(100% - 1.2rem, 1180px);

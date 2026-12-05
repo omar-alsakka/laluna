@@ -33,8 +33,21 @@
     @if (activeTab() === 'catalog') {
     <section class="toolbar">
       <label class="search"><span>بحث في جميع المنتجات</span><input type="search" [ngModel]="search()" (ngModelChange)="search.set($event)" name="catalogSearch" placeholder="اسم المنتج أو التصنيف أو المكونات..." /></label>
-      <div class="toolbar-actions"><button type="button" class="button button--quiet" (click)="addCategory()">＋ إضافة تصنيف</button><button type="button" class="button" (click)="addProduct()">＋ إضافة منتج جديد</button></div>
+      <div class="toolbar-actions"><label class="button button--quiet import-button">رفع ملف أسعار Excel<input type="file" accept=".xlsx" (change)="previewPriceImport($event)" [disabled]="busy()" /></label><button type="button" class="button button--quiet" (click)="addCategory()">＋ إضافة تصنيف</button><button type="button" class="button" (click)="addProduct()">＋ إضافة منتج جديد</button></div>
     </section>
+
+    @if (priceImportRows().length) {
+      <section class="panel">
+        <div class="section-title"><div><p class="eyebrow">مراجعة قبل الحفظ</p><h2>معاينة تحديث الأسعار <span>{{ priceImportUpdates() }} أسعار جديدة</span></h2></div><button type="button" class="button button--quiet" (click)="priceImportRows.set([])">إلغاء المعاينة</button></div>
+        <p class="notice">تتم المطابقة بالاسم الكامل فقط. الأصناف غير الموجودة أو المكررة ستُتجاهل. سيتم تغيير السعر فقط.</p>
+        <div class="price-import__table-wrap"><table class="price-import__table"><thead><tr><th>الصنف في الملف</th><th>المنتج المطابق</th><th>السعر الحالي</th><th>السعر الجديد</th><th>الحالة</th></tr></thead><tbody>
+          @for (row of priceImportRows(); track row.row) {
+            <tr><td>{{ row.name || 'بدون اسم' }}</td><td>{{ row.product?.name || '—' }}</td><td>{{ row.product?.price?.toLocaleString('en-US') || '—' }}</td><td>{{ row.price.toLocaleString('en-US') }}</td><td>{{ row.issue || 'سيتم تحديث السعر' }}</td></tr>
+          }
+        </tbody></table></div>
+        <div class="form-actions"><button type="button" class="button" [disabled]="busy() || !priceImportUpdates()" (click)="applyPriceImport()">{{ busy() ? 'جارٍ التحديث...' : 'تأكيد تحديث الأسعار' }}</button></div>
+      </section>
+    }
 
     @if (search().trim()) {
       <section class="catalog-section">

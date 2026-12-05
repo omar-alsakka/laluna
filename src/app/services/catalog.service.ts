@@ -1,7 +1,7 @@
 import { isPlatformBrowser } from '@angular/common';
 import { computed, inject, Injectable, PLATFORM_ID, signal } from '@angular/core';
 import { onAuthStateChanged, signInWithEmailAndPassword, signOut, User } from 'firebase/auth';
-import { addDoc, collection, deleteDoc, doc, getDocs, onSnapshot, orderBy, query, serverTimestamp, setDoc, Timestamp, where } from 'firebase/firestore';
+import { addDoc, collection, deleteDoc, doc, getDocs, onSnapshot, orderBy, query, serverTimestamp, setDoc, Timestamp, updateDoc, where, writeBatch } from 'firebase/firestore';
 import { categories as seedCategories } from '../data/menu-data';
 import { CatalogProduct, Category, Product } from '../models/product.model';
 import { FirebaseServices, getFirebaseServices } from './firebase-client';
@@ -107,6 +107,26 @@ export class CatalogService {
     if (productId) await setDoc(doc(db, 'products', productId), payload, { merge: true });
     else await addDoc(collection(db, 'products'), payload);
     await this.audit(productId ? 'update' : 'create', input.name, category.name, `السعر: ${input.price} ل.س`);
+    await this.reloadCatalog();
+  }
+
+  async updatePrices(updates: Array<{ productId: string; price: number }>): Promise<void> {
+    const db = this.requireAdminDb();
+    if (!updates.length) return;
+    if (updates.some(({ price }) => !Number.isFinite(price) || price < 0)) throw new Error('ملف الأسعار يحتوي على قيمة سعر غير صالحة.');
+
+    for (let offset = 0; offset < updates.length; offset += 400) {
+      const batch = writeBatch(db);
+      for (const update of updates.slice(offset, offset + 400)) {
+        batch.update(doc(db, 'products', update.productId), { price: update.price });
+      }
+      await batch.commit();
+    }
+
+    for (const update of updates) {
+      const product = this.products().find(({ id }) => id === update.productId);
+      if (product) await this.audit('update', product.name, product.categoryName, `تحديث جماعي للسعر: ${update.price} ل.س`);
+    }
     await this.reloadCatalog();
   }
 

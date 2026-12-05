@@ -23,6 +23,7 @@
     "@angular/ssr": "^21.2.11",
     "express": "^5.1.0",
     "firebase": "^13.4.0",
+    "read-excel-file": "^9.3.20",
     "rxjs": "~7.8.0",
     "tslib": "^2.3.0"
   },

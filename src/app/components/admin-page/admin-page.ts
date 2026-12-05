@@ -11,6 +11,8 @@ import { AuditLog, CatalogDiscount, CatalogService, ProductInput } from '../../s
   styleUrl: './admin-page.scss'
 })
 export class AdminPage {
+  private readonly priceHeaderNames = new Set(['اسم المنتج', 'المنتج', 'الصنف', 'صنف', 'اسم الصنف', 'product', 'product name', 'item', 'item name', 'name']);
+  private readonly priceValueHeaders = new Set(['السعر', 'السعر الجديد', 'السعر ل.س', 'السعر (ل.س)', 'price', 'new price']);
   protected readonly catalog = inject(CatalogService);
   protected readonly busy = signal(false);
   protected readonly message = signal('');
@@ -32,6 +34,7 @@ export class AdminPage {
   protected readonly editingDiscount = signal<CatalogDiscount | null>(null);
   protected readonly discountSelectionIsEditing = signal(false);
   protected readonly discountSearch = signal('');
+  protected readonly priceImportRows = signal<Array<{ row: number; name: string; price: number; product?: CatalogProduct; issue?: string }>>([]);
   protected readonly activeDiscounts = computed(() => this.catalog.discounts().filter((discount) => discount.active));
   protected readonly visibleProducts = computed(() => {
     const term = this.discountSearch().trim().toLocaleLowerCase();
@@ -117,6 +120,96 @@ export class AdminPage {
     this.activeTab.set(tab);
     if (tab === 'discounts') await this.catalog.loadDiscounts();
     if (tab === 'catalog') { this.selectedCategoryId.set(''); this.search.set(''); this.clearDiscountEdit(); }
+  }
+
+  protected async previewPriceImport(event: Event): Promise<void> {
+    const input = event.target as HTMLInputElement;
+    const file = input.files?.[0];
+    if (!file) return;
+    this.busy.set(true);
+    this.message.set('');
+    this.priceImportRows.set([]);
+    try {
+      const { readSheet } = await import('read-excel-file/browser');
+      const rows = await readSheet(file);
+      const headerRowIndex = rows.findIndex((row) => row.some((cell) => this.priceHeaderNames.has(this.normalizePriceText(cell))) && row.some((cell) => this.priceValueHeaders.has(this.normalizePriceText(cell))));
+      if (headerRowIndex < 0) throw new Error('لم أجد عموداً واضحاً لاسم المنتج. يجب أن يحتوي الملف على عمودي اسم المنتج والسعر.');
+
+      const headerIndexes = rows[headerRowIndex].map((cell) => this.normalizePriceText(cell));
+      let nameIndex = -1;
+      for (let index = headerIndexes.length - 1; index >= 0; index--) {
+        if (this.priceHeaderNames.has(headerIndexes[index])) { nameIndex = index; break; }
+      }
+      const priceIndex = headerIndexes.findIndex((header) => this.priceValueHeaders.has(header));
+      if (nameIndex < 0 || priceIndex < 0) throw new Error('لم أجد عمودي اسم المنتج والسعر الجديد في نفس الصف.');
+
+      const productByName = new Map<string, CatalogProduct[]>();
+      for (const product of this.catalog.products()) {
+        const key = this.normalizePriceText(product.name);
+        productByName.set(key, [...(productByName.get(key) ?? []), product]);
+      }
+
+      const preview: Array<{ row: number; name: string; price: number; product?: CatalogProduct; issue?: string }> = [];
+      rows.slice(headerRowIndex + 1).forEach((row, index) => {
+        const name = String(row[nameIndex] ?? '').trim();
+        const priceValue = row[priceIndex];
+        if (!name && (priceValue === '' || priceValue == null)) return;
+        const price = typeof priceValue === 'number' ? priceValue : Number(String(priceValue).replace(/[\s,،]/g, ''));
+        const matches = productByName.get(this.normalizePriceText(name)) ?? [];
+        const item = { row: headerRowIndex + index + 2, name, price };
+        if (!name) { preview.push({ ...item, issue: 'اسم المنتج فارغ' }); return; }
+        if (!Number.isFinite(price) || price < 0) { preview.push({ ...item, issue: 'السعر غير صالح' }); return; }
+        if (matches.length > 1) { preview.push({ ...item, issue: 'الاسم يطابق أكثر من منتج' }); return; }
+        if (!matches.length) { preview.push({ ...item, issue: 'المنتج غير موجود، سيتم تجاهله' }); return; }
+        if (matches[0].price === price) { preview.push({ ...item, product: matches[0], issue: 'السعر مطابق حالياً' }); return; }
+        preview.push({ ...item, product: matches[0] });
+      });
+      if (!preview.length) throw new Error('لم أجد صفوف منتجات تحت عناوين الأعمدة.');
+      const seenProducts = new Set<string>();
+      for (const row of preview) {
+        if (!row.product) continue;
+        if (seenProducts.has(row.product.id)) {
+          row.issue = 'المنتج مكرر في الملف، سيتم تجاهل الصف';
+          continue;
+        }
+        seenProducts.add(row.product.id);
+      }
+      this.priceImportRows.set(preview);
+      this.message.set(`تمت معاينة ${preview.length} صفاً. راجعي المطابقة قبل حفظ الأسعار.`);
+    } catch (error) {
+      this.message.set(this.errorText(error));
+    } finally {
+      this.busy.set(false);
+      input.value = '';
+    }
+  }
+
+  protected async applyPriceImport(): Promise<void> {
+    const updates = this.priceImportRows()
+      .filter((row) => row.product && !row.issue)
+      .map((row) => ({ productId: row.product!.id, price: row.price }));
+    if (!updates.length) { this.message.set('لا توجد أسعار جديدة صالحة لتحديثها.'); return; }
+    if (!window.confirm(`سيتم تحديث السعر فقط لـ ${updates.length} منتجاً في قاعدة البيانات. متابعة؟`)) return;
+    this.busy.set(true);
+    this.message.set('');
+    try {
+      await this.catalog.updatePrices(updates);
+      this.priceImportRows.set([]);
+      this.selectedCategoryId.set('');
+      this.message.set(`تم تحديث أسعار ${updates.length} منتجاً فقط.`);
+    } catch (error) {
+      this.message.set(this.errorText(error));
+    } finally {
+      this.busy.set(false);
+    }
+  }
+
+  protected priceImportUpdates(): number {
+    return this.priceImportRows().filter((row) => row.product && !row.issue).length;
+  }
+
+  private normalizePriceText(value: unknown): string {
+    return String(value ?? '').normalize('NFKC').toLocaleLowerCase().replace(/[\u064B-\u065F\u0670\u0640]/g, '').replace(/[إأآ]/g, 'ا').replace(/ى/g, 'ي').replace(/\s+/g, ' ').trim();
   }
 
   protected async setDiscountTargetType(type: 'category' | 'product'): Promise<void> {
