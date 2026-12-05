@@ -28,12 +28,13 @@
       <nav class="admin-tabs" aria-label="إدارة الكتالوج">
       <button type="button" [class.active]="activeTab() === 'catalog'" (click)="setTab('catalog')">المنتجات والتصنيفات</button>
       <button type="button" [class.active]="activeTab() === 'discounts'" (click)="setTab('discounts')">الخصومات</button>
+      <button type="button" [class.active]="activeTab() === 'categories'" (click)="setTab('categories')">إضافة أو تعديل التصنيف</button>
     </nav>
 
     @if (activeTab() === 'catalog') {
     <section class="toolbar">
       <label class="search"><span>بحث في جميع المنتجات</span><input type="search" [ngModel]="search()" (ngModelChange)="search.set($event)" name="catalogSearch" placeholder="اسم المنتج أو التصنيف أو المكونات..." /></label>
-      <div class="toolbar-actions"><button type="button" class="button button--quiet" (click)="addCategory()">＋ إضافة تصنيف</button><button type="button" class="button" (click)="addProduct()">＋ إضافة منتج جديد</button></div>
+      <div class="toolbar-actions"><button type="button" class="button" (click)="addProduct()">＋ إضافة منتج جديد</button></div>
     </section>
 
     @if (search().trim()) {
@@ -59,11 +60,10 @@
               <span class="category-card__details"><strong>{{ category.name }}</strong><small>{{ category.subtitle }}</small><b>{{ categoryCount(category.id) }} منتج</b></span>
               <span class="category-card__arrow">←</span>
             </button>
-            <button type="button" class="text-button" (click)="editCategory(category)">تعديل التصنيف</button>
           }
         </div>
       </section>
-    } @else {
+    } @else if (activeTab() === 'discounts') {
       <section class="catalog-section">
         <div class="section-title category-heading">
           <button type="button" class="button button--quiet" (click)="showAllProducts()">→ كل التصنيفات</button>
@@ -77,6 +77,19 @@
               <div class="card-actions"><button type="button" class="text-button" (click)="edit(product)">تعديل</button><button type="button" class="text-button text-button--danger" (click)="remove(product)">حذف</button></div>
             </article>
           } @empty { <p class="notice">لا توجد منتجات في هذا التصنيف.</p> }
+        </div>
+      </section>
+    } @else {
+      <section class="catalog-section category-management">
+        <div class="section-title"><div><p class="eyebrow">إدارة التصنيفات</p><h2>اختر تصنيفاً للتعديل</h2></div><button type="button" class="button" (click)="addCategory()">＋ إضافة تصنيف</button></div>
+        <div class="category-grid">
+          @for (category of catalog.categoryRows(); track category.id) {
+            <button type="button" class="category-card" (click)="editCategory(category)">
+              <img [src]="catalog.imageUrl(category.image)" [alt]="category.name" />
+              <span class="category-card__details"><strong>{{ category.name }}</strong><small>{{ category.subtitle }}</small><b>{{ categoryCount(category.id) }} منتج</b></span>
+              <span class="category-card__arrow">تعديل</span>
+            </button>
+          }
         </div>
       </section>
     }

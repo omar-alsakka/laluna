@@ -25,7 +25,7 @@ export class AdminPage {
   protected readonly productModalOpen = signal(false);
   protected readonly auditModalOpen = signal(false);
   protected readonly auditLogs = signal<AuditLog[]>([]);
-  protected readonly activeTab = signal<'catalog' | 'discounts'>('catalog');
+  protected readonly activeTab = signal<'catalog' | 'discounts' | 'categories'>('catalog');
   protected readonly discountTargetType = signal<'category' | 'product'>('category');
   protected readonly discountTargetIds = signal<string[]>([]);
   protected readonly discountPercentage = signal(0);
@@ -97,7 +97,7 @@ export class AdminPage {
     catch (error) { this.message.set(this.errorText(error)); }
   }
 
-  protected async setTab(tab: 'catalog' | 'discounts'): Promise<void> {
+  protected async setTab(tab: 'catalog' | 'discounts' | 'categories'): Promise<void> {
     this.activeTab.set(tab);
     if (tab === 'discounts') await this.catalog.loadDiscounts();
     if (tab === 'catalog') { this.selectedCategoryId.set(''); this.search.set(''); this.clearDiscountEdit(); }
