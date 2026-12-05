@@ -28,13 +28,12 @@
       <nav class="admin-tabs" aria-label="إدارة الكتالوج">
       <button type="button" [class.active]="activeTab() === 'catalog'" (click)="setTab('catalog')">المنتجات والتصنيفات</button>
       <button type="button" [class.active]="activeTab() === 'discounts'" (click)="setTab('discounts')">الخصومات</button>
-      <button type="button" [class.active]="activeTab() === 'categories'" (click)="setTab('categories')">إضافة أو تعديل التصنيف</button>
-    </nav>
+      </nav>
 
     @if (activeTab() === 'catalog') {
     <section class="toolbar">
       <label class="search"><span>بحث في جميع المنتجات</span><input type="search" [ngModel]="search()" (ngModelChange)="search.set($event)" name="catalogSearch" placeholder="اسم المنتج أو التصنيف أو المكونات..." /></label>
-      <div class="toolbar-actions"><button type="button" class="button" (click)="addProduct()">＋ إضافة منتج جديد</button></div>
+      <div class="toolbar-actions"><button type="button" class="button button--quiet" (click)="addCategory()">＋ إضافة تصنيف</button><button type="button" class="button" (click)="addProduct()">＋ إضافة منتج جديد</button></div>
     </section>
 
     @if (search().trim()) {
@@ -55,15 +54,18 @@
         <div class="section-title"><div><p class="eyebrow">الكتالوج</p><h2>اختر تصنيفاً</h2></div><span class="muted">{{ catalog.categoryRows().length }} تصنيفات</span></div>
         <div class="category-grid">
           @for (category of catalog.categoryRows(); track category.id) {
+            <div class="category-card-wrap">
             <button type="button" class="category-card" (click)="showCategory(category.id)">
               <img [src]="catalog.imageUrl(category.image)" [alt]="category.name" />
               <span class="category-card__details"><strong>{{ category.name }}</strong><small>{{ category.subtitle }}</small><b>{{ categoryCount(category.id) }} منتج</b></span>
               <span class="category-card__arrow">←</span>
             </button>
+            <button type="button" class="text-button category-edit-button" (click)="editCategory(category)">تعديل التصنيف</button>
+            </div>
           }
         </div>
       </section>
-    } @else if (activeTab() === 'discounts') {
+    } @else {
       <section class="catalog-section">
         <div class="section-title category-heading">
           <button type="button" class="button button--quiet" (click)="showAllProducts()">→ كل التصنيفات</button>
@@ -79,21 +81,8 @@
           } @empty { <p class="notice">لا توجد منتجات في هذا التصنيف.</p> }
         </div>
       </section>
-    } @else {
-      <section class="catalog-section category-management">
-        <div class="section-title"><div><p class="eyebrow">إدارة التصنيفات</p><h2>اختر تصنيفاً للتعديل</h2></div><button type="button" class="button" (click)="addCategory()">＋ إضافة تصنيف</button></div>
-        <div class="category-grid">
-          @for (category of catalog.categoryRows(); track category.id) {
-            <button type="button" class="category-card" (click)="editCategory(category)">
-              <img [src]="catalog.imageUrl(category.image)" [alt]="category.name" />
-              <span class="category-card__details"><strong>{{ category.name }}</strong><small>{{ category.subtitle }}</small><b>{{ categoryCount(category.id) }} منتج</b></span>
-              <span class="category-card__arrow">تعديل</span>
-            </button>
-          }
-        </div>
-      </section>
     }
-    } @else {
+    } @else if (activeTab() === 'discounts') {
       <section class="panel discount-manager">
         <div class="section-title"><div><p class="eyebrow">طلب خارجي · Take Away</p><h2>إدارة الخصومات</h2></div><button type="button" class="button" (click)="showDiscountForm()">＋ خصم جديد</button></div>
         <div class="discount-form">
@@ -150,7 +139,8 @@
           <label>اسم التصنيف<input [ngModel]="categoryForm().name" (ngModelChange)="updateCategory('name', $event)" name="categoryName" required /></label>
           <label>العنوان بالإنجليزية<input [ngModel]="categoryForm().subtitle" (ngModelChange)="updateCategory('subtitle', $event)" name="categorySubtitle" required /></label>
           <label class="wide">الوصف<textarea [ngModel]="categoryForm().description" (ngModelChange)="updateCategory('description', $event)" name="categoryDescription"></textarea></label>
-          <label class="wide">مسار الصورة<input [ngModel]="categoryForm().image" (ngModelChange)="updateCategory('image', $event)" name="categoryImage" placeholder="/assets/img/..." required /></label>
+          <label class="wide">{{ categoryEditingId() ? 'تغيير صورة التصنيف من الكمبيوتر' : 'اختر صورة التصنيف من الكمبيوتر' }}<input type="file" accept="image/*" (change)="uploadCategoryImage($event)" [required]="!categoryForm().image" /></label>
+          @if (categoryForm().image) { <div class="image-preview wide"><img [src]="catalog.imageUrl(categoryForm().image)" [alt]="categoryForm().name || 'معاينة صورة التصنيف'" /><span>معاينة صورة التصنيف</span></div> }
           <div class="form-actions"><button class="button" type="submit" [disabled]="busy()">حفظ التصنيف</button><button type="button" class="button button--quiet" (click)="categoryModalOpen.set(false)">إلغاء</button></div>
         </form>
       </section>

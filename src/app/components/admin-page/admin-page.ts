@@ -25,7 +25,7 @@ export class AdminPage {
   protected readonly productModalOpen = signal(false);
   protected readonly auditModalOpen = signal(false);
   protected readonly auditLogs = signal<AuditLog[]>([]);
-  protected readonly activeTab = signal<'catalog' | 'discounts' | 'categories'>('catalog');
+  protected readonly activeTab = signal<'catalog' | 'discounts'>('catalog');
   protected readonly discountTargetType = signal<'category' | 'product'>('category');
   protected readonly discountTargetIds = signal<string[]>([]);
   protected readonly discountPercentage = signal(0);
@@ -85,8 +85,24 @@ export class AdminPage {
   protected addProduct(): void { this.resetForm(); this.productModalOpen.set(true); }
   protected addCategory(): void { this.categoryEditingId.set(undefined); this.categoryForm.set({ name: '', subtitle: '', description: '', image: '' }); this.categoryModalOpen.set(true); }
   protected editCategory(category: import('../../services/catalog.service').CatalogCategory): void { this.categoryEditingId.set(category.id); this.categoryForm.set({ name: category.name, subtitle: category.subtitle, description: category.description, image: category.image }); this.categoryModalOpen.set(true); }
+  protected async uploadCategoryImage(event: Event): Promise<void> {
+    const input = event.target as HTMLInputElement;
+    const file = input.files?.[0];
+    if (!file) return;
+    if (!file.type.startsWith('image/')) { this.message.set('اختر ملف صورة صالحاً.'); input.value = ''; return; }
+    this.busy.set(true);
+    try {
+      const image = await this.catalog.uploadImage(file);
+      this.updateCategory('image', image);
+      this.message.set('تم ضغط صورة التصنيف وتجهيزها.');
+    } catch (error) { this.message.set(this.errorText(error)); }
+    finally { this.busy.set(false); input.value = ''; }
+  }
   protected updateCategory<K extends keyof ReturnType<typeof this.categoryForm>>(key: K, value: ReturnType<typeof this.categoryForm>[K]): void { this.categoryForm.update((form) => ({ ...form, [key]: value })); }
-  protected async submitCategory(): Promise<void> { await this.saveCategory(this.categoryForm().name, this.categoryForm().subtitle, this.categoryForm().description, this.categoryForm().image, this.categoryEditingId()); if (!this.message().includes('أدخل')) this.categoryModalOpen.set(false); }
+  protected async submitCategory(): Promise<void> {
+    const saved = await this.saveCategory(this.categoryForm().name, this.categoryForm().subtitle, this.categoryForm().description, this.categoryForm().image, this.categoryEditingId());
+    if (saved) this.categoryModalOpen.set(false);
+  }
   protected closeProductModal(): void { this.productModalOpen.set(false); this.resetForm(); }
   protected categoryCount(categoryId: string): number { return this.catalog.products().filter((product) => product.categorySlug === this.catalog.categoryRows().find((row) => row.id === categoryId)?.slug).length; }
   protected showCategory(categoryId: string): void { this.selectedCategoryId.set(categoryId); this.search.set(''); }
@@ -97,7 +113,7 @@ export class AdminPage {
     catch (error) { this.message.set(this.errorText(error)); }
   }
 
-  protected async setTab(tab: 'catalog' | 'discounts' | 'categories'): Promise<void> {
+  protected async setTab(tab: 'catalog' | 'discounts'): Promise<void> {
     this.activeTab.set(tab);
     if (tab === 'discounts') await this.catalog.loadDiscounts();
     if (tab === 'catalog') { this.selectedCategoryId.set(''); this.search.set(''); this.clearDiscountEdit(); }
@@ -110,11 +126,11 @@ export class AdminPage {
     this.editingDiscount.set(null);
   }
 
-  protected async saveCategory(name: string, subtitle: string, description: string, image: string, id?: string): Promise<void> {
-    if (!name.trim() || !subtitle.trim() || !image.trim()) { this.message.set('أدخل اسم التصنيف والعنوان والصورة.'); return; }
+  protected async saveCategory(name: string, subtitle: string, description: string, image: string, id?: string): Promise<boolean> {
+    if (!name.trim() || !subtitle.trim() || !image.trim()) { this.message.set('أدخل اسم التصنيف والعنوان واختر صورة.'); return false; }
     this.busy.set(true);
-    try { await this.catalog.saveCategory({ id, name: name.trim(), subtitle: subtitle.trim(), description, image }); await this.refresh(); this.message.set('تم حفظ التصنيف وتسجيل الحركة.'); }
-    catch (error) { this.message.set(this.errorText(error)); }
+    try { await this.catalog.saveCategory({ id, name: name.trim(), subtitle: subtitle.trim(), description, image }); await this.refresh(); this.message.set('تم حفظ التصنيف وتسجيل الحركة.'); return true; }
+    catch (error) { this.message.set(this.errorText(error)); return false; }
     finally { this.busy.set(false); }
   }
 
