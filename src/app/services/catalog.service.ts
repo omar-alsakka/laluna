@@ -37,7 +37,10 @@ export class CatalogService {
 
   async isAdminUser(): Promise<boolean> { await this.authReady; return !this.session() || this.isAdmin(); }
   requestOrderChoice(slug: string): void { this.pendingOrderChoice.set(slug); }
-  imageUrl(image: string): string { return image.startsWith('assets/') ? `/${image}` : image; }
+  imageUrl(image: string): string {
+    if (!image.startsWith('assets/')) return image;
+    return `/${image.replace(/\.(?:png|jpe?g)$/i, '.webp')}`;
+  }
 
   async signIn(email: string, password: string): Promise<void> {
     const normalized = email.trim().toLowerCase();
