@@ -4,7 +4,7 @@
 
 1. Select project `laluna-admin`. Enable **Authentication > Sign-in method > Email/Password**.
 2. Under **Authentication > Users**, create accounts only for `abidal5366@gmail.com` and `lindasulimanstar@gmail.com`. Do not add a public sign-up flow. The UI also rejects every other email before Firebase sign-in.
-3. Create a Firestore database. Deploy the rules in `firebase/firestore.rules`; public users can read the catalog and active discounts, while only the two approved emails can write catalog, discounts, or audit logs. Audit logs have no update/delete permission.
+3. Create a Firestore database. Deploy the rules in `firebase/firestore.rules`; public users can read the catalog and active discounts, while only the two approved emails can write catalog, discounts, or audit logs. Workbench drafts are private to the allowlist. Audit logs have no update/delete permission.
 4. Add `localhost` and the production Vercel domain to **Authentication > Settings > Authorized domains**.
 
 The Firebase web config in `src/app/services/firebase-client.ts` is public client configuration, not a server credential. Never put a Firebase service-account private key in browser code or Vercel client variables.
@@ -43,5 +43,12 @@ Use the repository root as the project root and `npm run build` as the build com
 - `products`: product details plus category metadata; `image` is a local `/assets/...` path or a compressed image Data URL created by the admin UI.
 - `discounts`: `targetType`, `targetIds`, `percentage`, `active`, and timestamps.
 - `auditLogs`: append-only activity with actor email, server timestamp, action, and details.
+- `workbenchDrafts/catalog`: private, versioned employee draft. It is never published automatically; only a validated Excel import in `/admin` writes live products.
+
+## Product Workbook V1
+
+The `/workbench` route exports `laluna-products-v1.xlsx`. The first cell is `LALUNA_PRODUCT_WORKBOOK_V1`; the next row contains the exact columns `product_id`, `category_id`, `name`, `price_syp`, `description`, `ingredients`, `featured`, `needs_image`. Existing products retain their Firestore ID in the hidden identity column; new rows leave it blank. Categories use Firestore IDs. In `/admin`, the complete file is validated before any write, and any row error blocks the entire import. Products omitted from the workbook are unchanged, never deleted. Images are not stored in Excel; existing images are retained, and new/replacement images can be uploaded through the product editor after import.
+
+Firestore free quotas are limited and subject to change; auth, database reads/writes, storage, and hosting usage can exceed free allowances. Verify current Firebase pricing/quota terms in the Firebase console before rollout; no unlimited-free usage is promised.
 
 New admin images are resized to at most 800 pixels wide and encoded as WebP/JPEG under 150KB before being stored in Firestore. This keeps individual documents below Firestore's 1 MiB limit without Firebase Storage.

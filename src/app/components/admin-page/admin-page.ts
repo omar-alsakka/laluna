@@ -11,8 +11,6 @@ import { AuditLog, CatalogDiscount, CatalogService, ProductInput } from '../../s
   styleUrl: './admin-page.scss'
 })
 export class AdminPage {
-  private readonly priceHeaderNames = new Set(['اسم المنتج', 'المنتج', 'الصنف', 'صنف', 'اسم الصنف', 'product', 'product name', 'item', 'item name', 'name']);
-  private readonly priceValueHeaders = new Set(['السعر', 'السعر الجديد', 'السعر ل.س', 'السعر (ل.س)', 'price', 'new price']);
   protected readonly catalog = inject(CatalogService);
   protected readonly busy = signal(false);
   protected readonly message = signal('');
@@ -34,7 +32,8 @@ export class AdminPage {
   protected readonly editingDiscount = signal<CatalogDiscount | null>(null);
   protected readonly discountSelectionIsEditing = signal(false);
   protected readonly discountSearch = signal('');
-  protected readonly priceImportRows = signal<Array<{ row: number; name: string; price: number; product?: CatalogProduct; issue?: string }>>([]);
+  protected readonly priceImportRows = signal<Array<{ row: number; id?: string; categoryId: string; name: string; price: number; description: string; ingredients: string[]; featured: boolean; action: 'create' | 'update' | 'unchanged' | 'error'; issue?: string }>>([]);
+  protected readonly importSummary = computed(() => ({ creates: this.priceImportRows().filter((row) => row.action === 'create').length, updates: this.priceImportRows().filter((row) => row.action === 'update').length, unchanged: this.priceImportRows().filter((row) => row.action === 'unchanged').length, errors: this.priceImportRows().filter((row) => row.action === 'error').length }));
   protected readonly activeDiscounts = computed(() => this.catalog.discounts().filter((discount) => discount.active));
   protected readonly visibleProducts = computed(() => {
     const term = this.discountSearch().trim().toLocaleLowerCase();
@@ -159,52 +158,47 @@ export class AdminPage {
     this.message.set('');
     this.priceImportRows.set([]);
     try {
-      const { readSheet } = await import('read-excel-file/browser');
-      const rows = await readSheet(file);
-      const headerRowIndex = rows.findIndex((row) => row.some((cell) => this.priceHeaderNames.has(this.normalizePriceText(cell))) && row.some((cell) => this.priceValueHeaders.has(this.normalizePriceText(cell))));
-      if (headerRowIndex < 0) throw new Error('لم أجد عموداً واضحاً لاسم المنتج. يجب أن يحتوي الملف على عمودي اسم المنتج والسعر.');
-
-      const headerIndexes = rows[headerRowIndex].map((cell) => this.normalizePriceText(cell));
-      let nameIndex = -1;
-      for (let index = headerIndexes.length - 1; index >= 0; index--) {
-        if (this.priceHeaderNames.has(headerIndexes[index])) { nameIndex = index; break; }
-      }
-      const priceIndex = headerIndexes.findIndex((header) => this.priceValueHeaders.has(header));
-      if (nameIndex < 0 || priceIndex < 0) throw new Error('لم أجد عمودي اسم المنتج والسعر الجديد في نفس الصف.');
-
-      const productByName = new Map<string, CatalogProduct[]>();
-      for (const product of this.catalog.products()) {
-        const key = this.normalizePriceText(product.name);
-        productByName.set(key, [...(productByName.get(key) ?? []), product]);
-      }
-
-      const preview: Array<{ row: number; name: string; price: number; product?: CatalogProduct; issue?: string }> = [];
-      rows.slice(headerRowIndex + 1).forEach((row, index) => {
-        const name = String(row[nameIndex] ?? '').trim();
-        const priceValue = row[priceIndex];
-        if (!name && (priceValue === '' || priceValue == null)) return;
-        const price = typeof priceValue === 'number' ? priceValue : Number(String(priceValue).replace(/[\s,،]/g, ''));
-        const matches = productByName.get(this.normalizePriceText(name)) ?? [];
-        const item = { row: headerRowIndex + index + 2, name, price };
-        if (!name) { preview.push({ ...item, issue: 'اسم المنتج فارغ' }); return; }
-        if (!Number.isFinite(price) || price < 0) { preview.push({ ...item, issue: 'السعر غير صالح' }); return; }
-        if (matches.length > 1) { preview.push({ ...item, issue: 'الاسم يطابق أكثر من منتج' }); return; }
-        if (!matches.length) { preview.push({ ...item, issue: 'المنتج غير موجود، سيتم تجاهله' }); return; }
-        if (matches[0].price === price) { preview.push({ ...item, product: matches[0], issue: 'السعر مطابق حالياً' }); return; }
-        preview.push({ ...item, product: matches[0] });
+      if (file.size > 5 * 1024 * 1024) throw new Error('حجم ملف Excel يجب ألا يتجاوز 5 ميغابايت.');
+      const XLSX = await import('xlsx');
+      const workbook = XLSX.read(await file.arrayBuffer(), { type: 'array', cellDates: false });
+      const sheet = workbook.Sheets[workbook.SheetNames[0]];
+      const rows = XLSX.utils.sheet_to_json<unknown[]>(sheet, { header: 1, defval: '', raw: true });
+      if (rows.length > 10002 || rows[0]?.[0] !== 'LALUNA_PRODUCT_WORKBOOK_V1') throw new Error('المخطط غير مدعوم. استخدمي ملف laluna-products-v1.xlsx المصدّر من مساحة الموظف.');
+      const expected = ['product_id', 'category_id', 'name', 'price_syp', 'description', 'ingredients', 'featured', 'needs_image'];
+      if (JSON.stringify(rows[1]) !== JSON.stringify(expected)) throw new Error('عناوين الأعمدة غير مطابقة للمخطط V1.');
+      const products = new Map(this.catalog.products().map((product) => [product.id, product]));
+      const categories = new Set(this.catalog.categoryRows().map((category) => category.id));
+      const keys = new Set<string>();
+      let structuralError = '';
+      const preview = rows.slice(2).flatMap((cells, index) => {
+        const [idCell, categoryCell, nameCell, priceCell, descriptionCell, ingredientsCell, featuredCell] = cells;
+        if (cells.every((cell) => cell === '' || cell == null)) return [];
+        const id = String(idCell ?? '').trim() || undefined;
+        const categoryId = String(categoryCell ?? '').trim();
+        const name = String(nameCell ?? '').trim();
+        const price = typeof priceCell === 'number' ? priceCell : Number(priceCell);
+        const description = String(descriptionCell ?? '');
+        const ingredients = Array.isArray(ingredientsCell) ? ingredientsCell.map(String) : String(ingredientsCell ?? '').split(/[،,]/).map((part) => part.trim()).filter(Boolean);
+        const featured = featuredCell === true || featuredCell === 1 || String(featuredCell).toLowerCase() === 'true';
+        let issue = '';
+        const key = id ?? `new-row-${index}`;
+        if (keys.has(key)) { issue = 'معرّف المنتج مكرر في الملف'; structuralError = issue; }
+        keys.add(key);
+        if (id?.startsWith('new:') && !/^new:[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(id)) { issue = 'مفتاح المنتج الجديد غير صالح'; structuralError = issue; }
+        if (id && !id.startsWith('new:') && !products.has(id)) { issue = 'معرّف المنتج غير موجود في الكتالوج'; structuralError = issue; }
+        if (!categoryId || !categories.has(categoryId)) { issue = 'معرّف التصنيف غير معروف'; structuralError = issue; }
+        if (!name || name.length > 200) { issue = 'الاسم مطلوب ويجب ألا يتجاوز 200 حرف'; structuralError = issue; }
+        if (!Number.isFinite(price) || price < 0) { issue = 'السعر يجب أن يكون رقماً غير سالب'; structuralError = issue; }
+        if (description.length > 4000 || ingredients.some((item) => item.length > 200)) { issue = 'الوصف أو أحد المكونات أطول من الحد المسموح'; structuralError = issue; }
+        const isNew = !id || id.startsWith('new:');
+        const current = !isNew && id ? products.get(id) : undefined;
+        const same = current && current.name === name && current.price === price && current.categoryId === categoryId && current.description === description && current.featured === featured && JSON.stringify(current.ingredients) === JSON.stringify(ingredients);
+        return [{ row: index + 3, id: isNew ? id : id, categoryId, name, price, description, ingredients, featured, action: issue ? 'error' as const : same ? 'unchanged' as const : isNew ? 'create' as const : 'update' as const, issue: issue || undefined }];
       });
-      if (!preview.length) throw new Error('لم أجد صفوف منتجات تحت عناوين الأعمدة.');
-      const seenProducts = new Set<string>();
-      for (const row of preview) {
-        if (!row.product) continue;
-        if (seenProducts.has(row.product.id)) {
-          row.issue = 'المنتج مكرر في الملف، سيتم تجاهل الصف';
-          continue;
-        }
-        seenProducts.add(row.product.id);
-      }
+      if (!preview.length) throw new Error('لم أجد صفوف منتجات في ورقة العمل.');
+      if (structuralError) preview.forEach((row) => { if (!row.issue) { row.action = 'error'; row.issue = 'أوقِف الاستيراد بسبب أخطاء أخرى في الملف'; } });
       this.priceImportRows.set(preview);
-      this.message.set(`تمت معاينة ${preview.length} صفاً. راجعي المطابقة قبل حفظ الأسعار.`);
+      this.message.set(structuralError ? 'يوجد خطأ في الملف؛ لن تُكتب أي بيانات حتى تصحيح جميع الصفوف.' : `تمت معاينة ${preview.length} صفاً. الصور الحالية محفوظة، ويمكن رفع الصور لاحقاً من محرر المنتج.`);
     } catch (error) {
       this.message.set(this.errorText(error));
     } finally {
@@ -214,18 +208,17 @@ export class AdminPage {
   }
 
   protected async applyPriceImport(): Promise<void> {
-    const updates = this.priceImportRows()
-      .filter((row) => row.product && !row.issue)
-      .map((row) => ({ productId: row.product!.id, price: row.price }));
-    if (!updates.length) { this.message.set('لا توجد أسعار جديدة صالحة لتحديثها.'); return; }
-    if (!window.confirm(`سيتم تحديث السعر فقط لـ ${updates.length} منتجاً في قاعدة البيانات. متابعة؟`)) return;
+    const rows = this.priceImportRows().filter((row) => row.action === 'create' || row.action === 'update');
+    if (!rows.length) { this.message.set('لا توجد إضافات أو تعديلات صالحة للتطبيق.'); return; }
+    if (this.priceImportRows().some((row) => row.action === 'error')) { this.message.set('صححي أخطاء الملف أولاً؛ تم منع الحفظ لتفادي تطبيق جزئي غير مقصود.'); return; }
+    if (!window.confirm(`سيتم إنشاء ${rows.filter((row) => row.action === 'create').length} وتحديث ${rows.filter((row) => row.action === 'update').length} منتجات. المنتجات الغائبة لن تُحذف. متابعة؟`)) return;
     this.busy.set(true);
     this.message.set('');
     try {
-      await this.catalog.updatePrices(updates);
+      await this.catalog.applyProductImport(rows.map(({ id, categoryId, name, price, description, ingredients, featured }) => ({ id, categoryId, name, price, description, ingredients, featured })), { fileName: 'laluna-products-v1.xlsx', schemaVersion: 1 });
       this.priceImportRows.set([]);
       this.selectedCategoryId.set('');
-      this.message.set(`تم تحديث أسعار ${updates.length} منتجاً فقط.`);
+      this.message.set(`تم تطبيق ${rows.length} إضافة وتعديل بنجاح.`);
     } catch (error) {
       this.message.set(this.errorText(error));
     } finally {
@@ -234,12 +227,9 @@ export class AdminPage {
   }
 
   protected priceImportUpdates(): number {
-    return this.priceImportRows().filter((row) => row.product && !row.issue).length;
+    return this.priceImportRows().filter((row) => row.action === 'create' || row.action === 'update').length;
   }
-
-  private normalizePriceText(value: unknown): string {
-    return String(value ?? '').normalize('NFKC').toLocaleLowerCase().replace(/[\u064B-\u065F\u0670\u0640]/g, '').replace(/[إأآ]/g, 'ا').replace(/ى/g, 'ي').replace(/\s+/g, ' ').trim();
-  }
+  protected importCategoryName(id: string): string { return this.catalog.categoryRows().find((category) => category.id === id)?.name ?? id; }
 
   protected async setDiscountTargetType(type: 'category' | 'product'): Promise<void> {
     this.discountTargetType.set(type);
@@ -331,8 +321,8 @@ export class AdminPage {
 
   protected async save(): Promise<void> {
     const form = this.form();
-    if (!form.name.trim() || !form.category_id || !form.image.trim() || !Number.isFinite(form.price) || form.price < 0) {
-      this.message.set('Complete the name, category, image, and a valid price.'); return;
+    if (!form.name.trim() || !form.category_id || !Number.isFinite(form.price) || form.price < 0) {
+      this.message.set('أدخلي الاسم والتصنيف وسعراً صالحاً. الصورة اختيارية ويمكن إضافتها لاحقاً.'); return;
     }
     this.busy.set(true); this.message.set('');
     try { await this.catalog.saveProduct({ ...form, name: form.name.trim(), image: this.catalog.imageUrl(form.image) }); await this.refresh(); this.closeProductModal(); this.message.set('تم حفظ المنتج وتسجيل الحركة.'); }

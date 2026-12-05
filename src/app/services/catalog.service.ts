@@ -1,7 +1,7 @@
 import { isPlatformBrowser } from '@angular/common';
 import { computed, inject, Injectable, PLATFORM_ID, signal } from '@angular/core';
 import { onAuthStateChanged, signInWithEmailAndPassword, signOut, User } from 'firebase/auth';
-import { addDoc, collection, deleteDoc, doc, getDocs, onSnapshot, orderBy, query, serverTimestamp, setDoc, Timestamp, updateDoc, where, writeBatch } from 'firebase/firestore';
+import { addDoc, collection, deleteDoc, doc, getDoc, getDocs, onSnapshot, orderBy, query, runTransaction, serverTimestamp, setDoc, Timestamp, where, writeBatch } from 'firebase/firestore';
 import { categories as seedCategories } from '../data/menu-data';
 import { CatalogProduct, Category, Product } from '../models/product.model';
 import { FirebaseServices, getFirebaseServices } from './firebase-client';
@@ -12,6 +12,8 @@ export interface CatalogCategory extends Category { id: string; $id: string; sor
 export interface ProductInput { id?: string; category_id: string; name: string; price: number; image: string; description: string; ingredients: string[]; featured: boolean }
 export interface CatalogDiscount { id: string; $id?: string; targetType: 'category' | 'product'; targetIds: string[]; percentage: number; active: boolean; createdAt?: unknown }
 export interface AuditLog { id: string; $id?: string; action: 'create' | 'update' | 'delete' | 'discount'; productName: string; categoryName: string; details: string; adminName: string; createdAt: Date }
+export interface DraftProduct { id: string; categoryId: string; name: string; price: number; description: string; ingredients: string[]; featured: boolean; needsImage: boolean }
+export interface CatalogDraft { version: number; schemaVersion: number; rows: DraftProduct[]; updatedAt?: Date; updatedBy?: string; basedOn?: string }
 
 @Injectable({ providedIn: 'root' })
 export class CatalogService {
@@ -35,7 +37,7 @@ export class CatalogService {
     if (this.firebase) this.unsubscribeAuth = onAuthStateChanged(this.firebase.auth, (user) => { this.session.set(user); this.resolveAuthReady(); });
   }
 
-  async isAdminUser(): Promise<boolean> { await this.authReady; return !this.session() || this.isAdmin(); }
+  async isAdminUser(): Promise<boolean> { await this.authReady; return this.isAdmin(); }
   requestOrderChoice(slug: string): void { this.pendingOrderChoice.set(slug); }
   imageUrl(image: string): string {
     if (!image.startsWith('assets/')) return image;
@@ -128,6 +130,54 @@ export class CatalogService {
       const product = this.products().find(({ id }) => id === update.productId);
       if (product) await this.audit('update', product.name, product.categoryName, `تحديث جماعي للسعر: ${update.price} ل.س`);
     }
+    await this.reloadCatalog();
+  }
+
+  async loadDraft(): Promise<CatalogDraft | null> {
+    const db = this.requireAdminDb();
+    const snapshot = await getDoc(doc(db, 'workbenchDrafts', 'catalog'));
+    if (!snapshot.exists()) return null;
+    const data = snapshot.data();
+    return { version: Number(data['version'] ?? 0), schemaVersion: Number(data['schemaVersion'] ?? 1), rows: Array.isArray(data['rows']) ? data['rows'] as DraftProduct[] : [], updatedAt: data['updatedAt'] instanceof Timestamp ? data['updatedAt'].toDate() : undefined, updatedBy: String(data['updatedBy'] ?? ''), basedOn: String(data['basedOn'] ?? '') };
+  }
+
+  async saveDraft(rows: DraftProduct[], expectedVersion: number, basedOn?: string): Promise<number> {
+    const db = this.requireAdminDb();
+    const ref = doc(db, 'workbenchDrafts', 'catalog');
+    return runTransaction(db, async (transaction) => {
+      const current = await transaction.get(ref);
+      const version = current.exists() ? Number(current.data()['version'] ?? 0) : 0;
+      if (version !== expectedVersion) throw new Error('توجد تعديلات أحدث محفوظة من جهاز آخر. أعيدي تحميل المسودة أو صدّري نسختك قبل المتابعة.');
+      const next = version + 1;
+      transaction.set(ref, { schemaVersion: 1, version: next, rows, basedOn: basedOn ?? '', updatedBy: this.session()?.email ?? '', updatedAt: serverTimestamp() });
+      return next;
+    });
+  }
+
+  async applyProductImport(rows: Array<{ id?: string; categoryId: string; name: string; price: number; description: string; ingredients: string[]; featured: boolean }>, metadata: { fileName: string; schemaVersion: number }): Promise<void> {
+    const db = this.requireAdminDb();
+    const categories = new Map(this.categories().map((category) => [category.id, category]));
+    if (rows.some((row) => !categories.has(row.categoryId) || !row.name.trim() || !Number.isFinite(row.price) || row.price < 0)) throw new Error('تعذر التحقق من المنتجات والتصنيفات قبل الحفظ.');
+    let completed = 0;
+    try {
+      for (let offset = 0; offset < rows.length; offset += 400) {
+        const batch = writeBatch(db);
+        for (const row of rows.slice(offset, offset + 400)) {
+          const category = categories.get(row.categoryId)!;
+          const isNew = !row.id || row.id.startsWith('new:');
+          const productId = isNew && row.id?.startsWith('new:') ? row.id.slice(4) : undefined;
+          const productRef = isNew ? doc(db, 'products', productId || crypto.randomUUID()) : doc(db, 'products', row.id!);
+          const existing = !isNew && row.id ? this.products().find((product) => product.id === row.id) : undefined;
+          batch.set(productRef, { ...(row.id ? {} : { image: '' }), name: row.name.trim(), price: row.price, description: row.description, ingredients: row.ingredients, featured: row.featured, categoryId: category.id, categorySlug: category.slug, categoryName: category.name, categorySubtitle: category.subtitle, categoryDescription: category.description, categoryImage: category.image, sortOrder: existing?.sortOrder ?? this.productsForCategory(category.slug).length }, { merge: true });
+        }
+        await batch.commit();
+        completed += rows.slice(offset, offset + 400).length;
+      }
+    } catch (error) {
+      throw new Error(`تعذر إكمال الاستيراد بعد حفظ ${completed} صفاً. أعيدي الاستيراد بنفس الملف؛ المفاتيح الثابتة تجعل المحاولة آمنة. ${error instanceof Error ? error.message : ''}`);
+    }
+    const user = this.session();
+    if (user) await addDoc(collection(db, 'auditLogs'), { action: 'update', productName: 'استيراد Excel', categoryName: 'الكتالوج', details: `الملف: ${metadata.fileName} · المخطط ${metadata.schemaVersion} · ${rows.length} منتجاً`, adminName: user.email ?? '', email: user.email ?? '', createdAt: serverTimestamp() });
     await this.reloadCatalog();
   }
 

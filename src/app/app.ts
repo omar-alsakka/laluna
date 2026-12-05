@@ -17,8 +17,8 @@ export class App {
   protected readonly title = signal('laluna-coffe');
   protected readonly isAdminRoute = toSignal(inject(Router).events.pipe(
     filter((event): event is NavigationEnd => event instanceof NavigationEnd),
-    map((event) => event.urlAfterRedirects.startsWith('/admin')),
-    startWith(inject(Router).url.startsWith('/admin'))
+     map((event) => event.urlAfterRedirects.startsWith('/admin') || event.urlAfterRedirects.startsWith('/workbench')),
+    startWith(inject(Router).url.startsWith('/admin') || inject(Router).url.startsWith('/workbench'))
   ), { initialValue: false });
 
   constructor() {

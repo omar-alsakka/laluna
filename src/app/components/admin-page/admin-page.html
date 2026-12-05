@@ -35,19 +35,19 @@
     @if (activeTab() === 'catalog') {
     <section class="toolbar">
       <label class="search"><span>بحث في جميع المنتجات</span><input type="search" [ngModel]="search()" (ngModelChange)="search.set($event)" name="catalogSearch" placeholder="اسم المنتج أو التصنيف أو المكونات..." /></label>
-      <div class="toolbar-actions"><label class="button button--quiet import-button">رفع ملف أسعار Excel<input type="file" accept=".xlsx" (change)="previewPriceImport($event)" [disabled]="busy()" /></label><button type="button" class="button button--quiet" (click)="addCategory()">＋ إضافة تصنيف</button><button type="button" class="button" (click)="addProduct()">＋ إضافة منتج جديد</button></div>
+      <div class="toolbar-actions"><label class="button button--quiet import-button">رفع ملف منتجات Excel<input type="file" accept=".xlsx" (change)="previewPriceImport($event)" [disabled]="busy()" /></label><button type="button" class="button button--quiet" (click)="addCategory()">＋ إضافة تصنيف</button><button type="button" class="button" (click)="addProduct()">＋ إضافة منتج جديد</button></div>
     </section>
 
     @if (priceImportRows().length) {
       <section class="panel">
-        <div class="section-title"><div><p class="eyebrow">مراجعة قبل الحفظ</p><h2>معاينة تحديث الأسعار <span>{{ priceImportUpdates() }} أسعار جديدة</span></h2></div><button type="button" class="button button--quiet" (click)="priceImportRows.set([])">إلغاء المعاينة</button></div>
-        <p class="notice">تتم المطابقة بالاسم الكامل فقط. الأصناف غير الموجودة أو المكررة ستُتجاهل. سيتم تغيير السعر فقط.</p>
-        <div class="price-import__table-wrap"><table class="price-import__table"><thead><tr><th>الصنف في الملف</th><th>المنتج المطابق</th><th>السعر الحالي</th><th>السعر الجديد</th><th>الحالة</th></tr></thead><tbody>
+        <div class="section-title"><div><p class="eyebrow">مراجعة قبل الحفظ</p><h2>معاينة استيراد المنتجات <span>{{ priceImportUpdates() }} تغييرات</span></h2></div><button type="button" class="button button--quiet" (click)="priceImportRows.set([])">إلغاء المعاينة</button></div>
+        <p class="notice">إضافات {{ importSummary().creates }} · تعديلات {{ importSummary().updates }} · دون تغيير {{ importSummary().unchanged }} · أخطاء {{ importSummary().errors }}. المطابقة بمعرّف Firestore فقط. العناصر الغائبة لا تتغير، والصور الحالية محفوظة.</p>
+        <div class="price-import__table-wrap"><table class="price-import__table"><thead><tr><th>المنتج</th><th>المعرّف</th><th>التصنيف</th><th>السعر ل.س</th><th>الحالة</th></tr></thead><tbody>
           @for (row of priceImportRows(); track row.row) {
-            <tr><td>{{ row.name || 'بدون اسم' }}</td><td>{{ row.product?.name || '—' }}</td><td>{{ row.product?.price?.toLocaleString('en-US') || '—' }}</td><td>{{ row.price.toLocaleString('en-US') }}</td><td>{{ row.issue || 'سيتم تحديث السعر' }}</td></tr>
+            <tr><td>{{ row.name || 'بدون اسم' }}</td><td>{{ row.id || 'جديد' }}</td><td>{{ importCategoryName(row.categoryId) || '—' }}</td><td>{{ row.price.toLocaleString('en-US') }}</td><td>{{ row.issue || (row.action === 'create' ? 'إضافة' : row.action === 'update' ? 'تعديل' : 'مطابق') }}</td></tr>
           }
         </tbody></table></div>
-        <div class="form-actions"><button type="button" class="button" [disabled]="busy() || !priceImportUpdates()" (click)="applyPriceImport()">{{ busy() ? 'جارٍ التحديث...' : 'تأكيد تحديث الأسعار' }}</button></div>
+        <div class="form-actions"><button type="button" class="button" [disabled]="busy() || !priceImportUpdates() || priceImportRows().some(r => r.action === 'error')" (click)="applyPriceImport()">{{ busy() ? 'جارٍ التطبيق...' : 'تأكيد تطبيق المنتجات' }}</button></div>
       </section>
     }
 
@@ -167,7 +167,7 @@
           <label>اسم المنتج<input [ngModel]="form().name" (ngModelChange)="update('name', $event)" name="name" required /></label>
           <label>التصنيف<select [ngModel]="form().category_id" (ngModelChange)="update('category_id', $event)" name="category_id" required><option value="">اختر تصنيفاً</option>@for (category of catalog.categoryRows(); track category.id) { <option [value]="category.id">{{ category.name }}</option> }</select></label>
           <label>السعر (ل.س)<input type="number" min="0" step="1" [ngModel]="form().price" (ngModelChange)="update('price', +$event)" name="price" required /></label>
-          <label class="wide">رابط الصورة<input type="text" [ngModel]="form().image" (ngModelChange)="useImageUrl($event)" name="image" placeholder="https://... أو مسار صورة" required /></label>
+          <label class="wide">رابط الصورة (اختياري)<input type="text" [ngModel]="form().image" (ngModelChange)="useImageUrl($event)" name="image" placeholder="https://... أو مسار صورة" /></label>
           <label class="wide">رفع صورة (تحويل تلقائي إلى WebP/JPEG مضغوطة، أقل من 150KB)<input type="file" accept="image/*" (change)="upload($event)" /></label>
           @if (imagePreview()) { <div class="image-preview wide"><img [src]="imagePreview()" [alt]="form().name || 'معاينة صورة المنتج'" /><span>معاينة الصورة</span></div> }
           <label class="wide">الوصف<textarea rows="3" [ngModel]="form().description" (ngModelChange)="update('description', $event)" name="description"></textarea></label>

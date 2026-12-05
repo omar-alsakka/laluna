@@ -30,5 +30,10 @@ service cloud.firestore {
         && request.resource.data.createdAt == request.time;
       allow update, delete: if false;
     }
+
+    match /workbenchDrafts/{draftId} {
+      allow read, create, update: if isAdmin() && draftId == 'catalog';
+      allow delete: if false;
+    }
   }
 }
