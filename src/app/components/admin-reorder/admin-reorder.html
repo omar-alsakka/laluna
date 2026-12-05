@@ -1,0 +1,60 @@
+<main class="admin-page section-shell">
+  <header class="admin-heading">
+    <span class="admin-heading__eyebrow">LALUNA COFFE / ADMIN</span>
+    <h1>ترتيب المنيو</h1>
+    <p>حددي ما يظهر أولاً في المنيو. يتم حفظ التعديلات تلقائياً على هذا الجهاز.</p>
+  </header>
+
+  <section class="order-panel" aria-labelledby="categories-title">
+    <div class="panel-heading">
+      <div><span class="panel-heading__step">01</span><h2 id="categories-title">ترتيب الأصناف</h2></div>
+      <span class="item-count">{{ menuOrder.orderedCategories().length }} أصناف</span>
+    </div>
+    <ol class="order-list">
+      @for (category of menuOrder.orderedCategories(); track category.slug; let index = $index) {
+        <li class="order-row">
+          <span class="order-row__number">{{ (index + 1).toString().padStart(2, '0') }}</span>
+          <img [src]="category.image" [alt]="''" />
+          <span class="order-row__name">{{ category.name }}<small>{{ category.subtitle }}</small></span>
+          <span class="order-row__controls">
+            <button type="button" [disabled]="index === 0" (click)="menuOrder.moveCategory(index, -1)" [attr.aria-label]="'تحريك ' + category.name + ' للأعلى'">↑</button>
+            <button type="button" [disabled]="index === menuOrder.orderedCategories().length - 1" (click)="menuOrder.moveCategory(index, 1)" [attr.aria-label]="'تحريك ' + category.name + ' للأسفل'">↓</button>
+          </span>
+        </li>
+      }
+    </ol>
+  </section>
+
+  <section class="order-panel" aria-labelledby="products-title">
+    <div class="panel-heading panel-heading--products">
+      <div><span class="panel-heading__step">02</span><h2 id="products-title">ترتيب المنتجات</h2></div>
+      <label class="category-select">الصنف
+        <select [value]="selectedSlug()" (change)="selectCategory($event)">
+          @for (category of categories; track category.slug) {
+            <option [value]="category.slug">{{ category.name }}</option>
+          }
+        </select>
+      </label>
+    </div>
+    @if (selectedCategory(); as category) {
+      <ol class="order-list order-list--products">
+        @for (product of products(); track product.id; let index = $index) {
+          <li class="order-row">
+            <span class="order-row__number">{{ (index + 1).toString().padStart(2, '0') }}</span>
+            <img [src]="product.image" [alt]="''" />
+            <span class="order-row__name">{{ product.name }}<small>{{ product.price }}</small></span>
+            <span class="order-row__controls">
+              <button type="button" [disabled]="index === 0" (click)="menuOrder.moveProduct(category.slug, index, -1)" [attr.aria-label]="'تحريك ' + product.name + ' للأعلى'">↑</button>
+              <button type="button" [disabled]="index === products().length - 1" (click)="menuOrder.moveProduct(category.slug, index, 1)" [attr.aria-label]="'تحريك ' + product.name + ' للأسفل'">↓</button>
+            </span>
+          </li>
+        }
+      </ol>
+    }
+  </section>
+
+  <footer class="admin-footer">
+    <span>الترتيب ينعكس مباشرة على صفحات المنيو</span>
+    <button class="reset-button" type="button" (click)="menuOrder.reset()">استعادة الترتيب الأصلي</button>
+  </footer>
+</main>

@@ -170,18 +170,6 @@
   backdrop-filter: blur(14px);
 }
 
-.cart-toast__icon {
-  display: inline-grid;
-  flex: 0 0 auto;
-  width: 2rem;
-  height: 2rem;
-  color: var(--color-primary);
-  place-items: center;
-  font-weight: 800;
-  background: var(--color-accent);
-  border-radius: 50%;
-}
-
 .cart-toast strong {
   color: var(--color-accent);
 }

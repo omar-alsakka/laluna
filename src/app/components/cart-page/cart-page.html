@@ -9,7 +9,7 @@
       <div class="cart-items">
         @for (item of cart.items(); track item.key) {
           <article class="cart-item">
-            <img [src]="item.product.image" [alt]="productName(item.product, item.categorySlug, languageService.language())" />
+            <img [src]="item.product.image" [alt]="productName(item.product, item.categorySlug, languageService.language())" loading="lazy" />
 
             <div class="cart-item__body">
               <span class="cart-item__category">{{ languageService.isArabic() ? item.categoryName : categoryNames[item.categorySlug] }}</span>

@@ -8,6 +8,7 @@ import { ingredients, productName } from '../../data/translations';
 import { Product } from '../../models/product.model';
 import { CartService } from '../../services/cart.service';
 import { LanguageService } from '../../services/language.service';
+import { MenuOrderService } from '../../services/menu-order.service';
 
 @Component({
   selector: 'app-category-page',
@@ -19,6 +20,7 @@ export class CategoryPage {
   private readonly route = inject(ActivatedRoute);
   protected readonly cart = inject(CartService);
   protected readonly languageService = inject(LanguageService);
+  private readonly menuOrder = inject(MenuOrderService);
   protected readonly productName = productName;
   protected readonly ingredients = ingredients;
   protected readonly categoryNames: Record<string, string> = {
@@ -36,7 +38,10 @@ export class CategoryPage {
     initialValue: ''
   });
 
-  protected readonly category = computed(() => getCategoryBySlug(this.slug()));
+  protected readonly category = computed(() => {
+    const category = getCategoryBySlug(this.slug());
+    return category ? { ...category, products: this.menuOrder.productsFor(category.slug) } : undefined;
+  });
   protected readonly quantities = signal<Record<number, number>>({});
 
   protected addToCart(event: Event, product: Product): void {

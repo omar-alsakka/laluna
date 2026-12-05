@@ -1,0 +1,22 @@
+:host ::ng-deep .site-header,
+:host ::ng-deep .site-footer,
+:host ::ng-deep .category-hero,
+:host ::ng-deep .product-card,
+:host ::ng-deep .product-details,
+:host ::ng-deep .ingredients-box,
+:host ::ng-deep .cart-hero,
+:host ::ng-deep .cart-summary,
+:host ::ng-deep .cart-item,
+:host ::ng-deep .empty-cart,
+:host ::ng-deep .not-found,
+:host ::ng-deep .featured-card,
+:host ::ng-deep .category-card,
+:host ::ng-deep .dropdown__menu,
+:host ::ng-deep .cart-toast {
+  background: transparent;
+  box-shadow: none;
+}
+
+:host ::ng-deep .category-hero::before {
+  background: transparent;
+}

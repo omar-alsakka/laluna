@@ -1,9 +1,10 @@
 import { Component, inject } from '@angular/core';
 import { RouterLink } from '@angular/router';
 
-import { categories, featuredProducts } from '../../data/menu-data';
+import { featuredProducts } from '../../data/menu-data';
 import { productName } from '../../data/translations';
 import { LanguageService } from '../../services/language.service';
+import { MenuOrderService } from '../../services/menu-order.service';
 
 @Component({
   selector: 'app-home',
@@ -12,7 +13,7 @@ import { LanguageService } from '../../services/language.service';
   styleUrl: './home.scss'
 })
 export class Home {
-  protected readonly categories = categories;
+  protected readonly categories = inject(MenuOrderService).orderedCategories;
   protected readonly featuredProducts = featuredProducts;
   protected readonly productName = productName;
   protected readonly languageService = inject(LanguageService);

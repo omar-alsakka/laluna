@@ -1,51 +1,65 @@
-<main class="category-page section-shell">
-  @if (category(); as selectedCategory) {
-    <a class="back-link" routerLink="/">{{ languageService.isArabic() ? 'رجوع للقائمة الرئيسية' : 'Back to main menu' }}</a>
+<main class="category-page">
+  <div class="site-floating-icons" aria-hidden="true">
+    <img class="site-floating-icons__item site-floating-icons__item--cup" src="/assets/icon/Asset_1-removebg-preview.webp" alt="" />
+    <img class="site-floating-icons__item site-floating-icons__item--cups" src="/assets/icon/Asset_2-removebg-preview.webp" alt="" />
+    <img class="site-floating-icons__item site-floating-icons__item--tree" src="/assets/icon/Asset_3-removebg-preview.webp" alt="" />
+    <img class="site-floating-icons__item site-floating-icons__item--bike" src="/assets/icon/Asset_4-removebg-preview.webp" alt="" />
+    <img class="site-floating-icons__item site-floating-icons__item--menu-cup" src="/assets/icon/Asset_1-removebg-preview.webp" alt="" />
+    <img class="site-floating-icons__item site-floating-icons__item--menu-cups" src="/assets/icon/Asset_2-removebg-preview.webp" alt="" />
+    <img class="site-floating-icons__item site-floating-icons__item--menu-tree" src="/assets/icon/Asset_3-removebg-preview.webp" alt="" />
+    <img class="site-floating-icons__item site-floating-icons__item--accent" src="/assets/icon/Asset_11-removebg-preview.webp" alt="" />
+    <img class="site-floating-icons__item site-floating-icons__item--accent-small" src="/assets/icon/Asset_3__2_-removebg-preview.webp" alt="" />
+  </div>
 
-    <header class="category-hero">
-      <div>
-        <p>{{ selectedCategory.subtitle }}</p>
-        <h1>{{ languageService.isArabic() ? selectedCategory.name : categoryNames[selectedCategory.slug] }}</h1>
-        <span>{{ selectedCategory.description }}</span>
-      </div>
-      <img [src]="selectedCategory.image" [alt]="languageService.isArabic() ? selectedCategory.name : categoryNames[selectedCategory.slug]" />
-    </header>
+  <div class="page-content section-shell">
+    @if (category(); as selectedCategory) {
+      <a class="back-link" routerLink="/">{{ languageService.isArabic() ? 'رجوع للقائمة الرئيسية' : 'Back to main menu' }}</a>
 
-    <section class="products-grid" [attr.aria-label]="languageService.isArabic() ? selectedCategory.name : categoryNames[selectedCategory.slug]">
-      @for (product of selectedCategory.products; track product.id) {
-        <a class="product-card" [routerLink]="['/category', selectedCategory.slug, 'product', product.id]">
-          <span class="product-card__image-wrap">
-            <img [src]="product.image" [alt]="productName(product, selectedCategory.slug, languageService.language())" class="product-card__image" />
-          </span>
-          <span class="product-card__body">
-            <span class="product-card__header">
-              <h2>{{ productName(product, selectedCategory.slug, languageService.language()) }}</h2>
-              <strong>{{ product.price }}</strong>
+      <header class="category-hero">
+        <div>
+          <p>{{ selectedCategory.subtitle }}</p>
+          <h1>{{ languageService.isArabic() ? selectedCategory.name : categoryNames[selectedCategory.slug] }}</h1>
+          <span>{{ selectedCategory.description }}</span>
+        </div>
+        <img [src]="selectedCategory.image" [alt]="languageService.isArabic() ? selectedCategory.name : categoryNames[selectedCategory.slug]" width="190" height="190" fetchpriority="high" />
+      </header>
+
+      <section class="products-grid" [attr.aria-label]="languageService.isArabic() ? selectedCategory.name : categoryNames[selectedCategory.slug]">
+        @for (product of selectedCategory.products; track product.id) {
+          <a class="product-card" [routerLink]="['/category', selectedCategory.slug, 'product', product.id]">
+            <span class="product-card__image-wrap">
+              <img [src]="product.image" [alt]="productName(product, selectedCategory.slug, languageService.language())" class="product-card__image" loading="lazy" />
             </span>
-            <span class="product-card__ingredients">
-              @for (ingredient of ingredients(product.ingredients, languageService.language()).slice(0, 4); track ingredient) {
-                <span>{{ ingredient }}</span>
-              }
-            </span>
-            <span class="product-card__order">
-              <span class="product-card__quantity" [attr.aria-label]="languageService.isArabic() ? 'اختيار الكمية' : 'Choose quantity'">
-                <button type="button" (click)="decrementQuantity($event, product.id)">-</button>
-                <input type="number" min="1" [value]="quantityFor(product.id)" (click)="$event.stopPropagation()" (change)="updateQuantity($event, product.id)" />
-                <button type="button" (click)="incrementQuantity($event, product.id)">+</button>
+            <span class="product-card__body">
+              <span class="product-card__header">
+                <h2>{{ productName(product, selectedCategory.slug, languageService.language()) }}</h2>
+                <strong>{{ product.price }}</strong>
               </span>
-              <button class="product-card__cart" type="button" (click)="addToCart($event, product)">
-                {{ languageService.isArabic() ? 'أضف للسلة' : 'Add to Cart' }}
-              </button>
+              <span class="product-card__ingredients">
+                @for (ingredient of ingredients(product.ingredients, languageService.language()).slice(0, 4); track ingredient) {
+                  <span>{{ ingredient }}</span>
+                }
+              </span>
+              <span class="product-card__order">
+                <span class="product-card__quantity" [attr.aria-label]="languageService.isArabic() ? 'اختيار الكمية' : 'Choose quantity'">
+                  <button type="button" (click)="decrementQuantity($event, product.id)">-</button>
+                  <input type="number" min="1" [value]="quantityFor(product.id)" (click)="$event.stopPropagation()" (change)="updateQuantity($event, product.id)" />
+                  <button type="button" (click)="incrementQuantity($event, product.id)">+</button>
+                </span>
+                <button class="product-card__cart" type="button" (click)="addToCart($event, product)">
+                  {{ languageService.isArabic() ? 'أضف للسلة' : 'Add to Cart' }}
+                </button>
+              </span>
             </span>
-          </span>
-        </a>
-      }
-    </section>
-  } @else {
-    <section class="not-found">
-      <h1>{{ languageService.isArabic() ? 'الصنف غير موجود' : 'Category not found' }}</h1>
-      <p>{{ languageService.isArabic() ? 'الرابط المطلوب غير متوفر ضمن منيو Laluna coffe.' : 'The requested link is not available in the Laluna coffe menu.' }}</p>
-      <a routerLink="/">{{ languageService.isArabic() ? 'العودة للرئيسية' : 'Back home' }}</a>
-    </section>
-  }
+          </a>
+        }
+      </section>
+    } @else {
+      <section class="not-found">
+        <h1>{{ languageService.isArabic() ? 'الصنف غير موجود' : 'Category not found' }}</h1>
+        <p>{{ languageService.isArabic() ? 'الرابط المطلوب غير متوفر ضمن منيو Laluna coffe.' : 'The requested link is not available in the Laluna coffe menu.' }}</p>
+        <a routerLink="/">{{ languageService.isArabic() ? 'العودة للرئيسية' : 'Back home' }}</a>
+      </section>
+    }
+  </div>
 </main>
