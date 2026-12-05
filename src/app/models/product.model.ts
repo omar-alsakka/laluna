@@ -19,6 +19,7 @@ export interface Category {
 }
 
 export interface CatalogProduct extends Product {
+  categoryId?: string;
   categorySlug: string;
   categoryName: string;
   categorySubtitle: string;

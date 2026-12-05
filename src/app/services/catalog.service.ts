@@ -185,7 +185,11 @@ export class CatalogService {
 
   private async rebuildProducts(): Promise<void> { if (this.firebase) { const result = await getDocs(collection(this.firebase.db, 'products')); this.products.set(result.docs.map((item) => this.toProduct(item.id, item.data()))); } }
   private toProduct(id: string, data: Record<string, unknown>): CatalogProduct {
-    return { id, name: String(data['name'] ?? ''), price: Number(data['price'] ?? 0), image: this.imageUrl(String(data['image'] ?? '')), description: String(data['description'] ?? ''), ingredients: Array.isArray(data['ingredients']) ? data['ingredients'] as string[] : [], featured: Boolean(data['featured']), categorySlug: String(data['categorySlug'] ?? ''), categoryName: String(data['categoryName'] ?? ''), categorySubtitle: String(data['categorySubtitle'] ?? ''), categoryDescription: String(data['categoryDescription'] ?? ''), categoryImage: this.imageUrl(String(data['categoryImage'] ?? '')) };
+    const categoryId = String(data['categoryId'] ?? data['category_id'] ?? '');
+    const categoryName = String(data['categoryName'] ?? data['category_name'] ?? '');
+    const category = this.categories().find((item) => item.id === categoryId || item.slug === categoryId || item.name.trim().toLocaleLowerCase() === categoryName.trim().toLocaleLowerCase());
+    const categorySlug = String(data['categorySlug'] ?? data['category_slug'] ?? category?.slug ?? categoryId);
+    return { id, legacyId: typeof data['legacyId'] === 'number' ? data['legacyId'] : undefined, name: String(data['name'] ?? ''), price: Number(data['price'] ?? 0), image: this.imageUrl(String(data['image'] ?? '')), description: String(data['description'] ?? ''), ingredients: Array.isArray(data['ingredients']) ? data['ingredients'] as string[] : [], featured: Boolean(data['featured']), categoryId: categoryId || category?.id, categorySlug, categoryName: categoryName || category?.name || '', categorySubtitle: String(data['categorySubtitle'] ?? data['category_subtitle'] ?? category?.subtitle ?? ''), categoryDescription: String(data['categoryDescription'] ?? data['category_description'] ?? category?.description ?? ''), categoryImage: this.imageUrl(String(data['categoryImage'] ?? data['category_image'] ?? category?.image ?? '')) };
   }
   private setStaticCatalog(): void {
     const categories = seedCategories.map((category, index) => ({ ...category, id: category.slug, $id: category.slug, sortOrder: index }));

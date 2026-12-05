@@ -38,6 +38,17 @@ export class CategoryPage implements OnInit, OnDestroy {
   });
 
   protected readonly category = computed(() => this.catalog.categories().find((category) => category.slug === this.slug()));
+  protected readonly categoryProducts = computed(() => {
+    const category = this.category();
+    if (!category) return [];
+    const normalize = (value: string | undefined) => value?.trim().toLocaleLowerCase() ?? '';
+    return this.catalog.products().filter((product) =>
+      normalize(product.categorySlug) === normalize(category.slug)
+      || normalize(product.categoryId) === normalize(category.id)
+      || normalize(product.categoryId) === normalize(category.slug)
+      || normalize(product.categoryName) === normalize(category.name)
+    );
+  });
   protected readonly quantities = signal<Record<string, number>>({});
   protected readonly orderChoiceOpen = signal(false);
 

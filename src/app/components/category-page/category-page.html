@@ -33,7 +33,7 @@
       </div>
 
       <section class="products-grid" [attr.aria-label]="languageService.isArabic() ? selectedCategory.name : categoryNames[selectedCategory.slug]">
-        @for (product of selectedCategory.products; track product.id) {
+        @for (product of categoryProducts(); track product.id) {
           <a class="product-card" [routerLink]="['/category', selectedCategory.slug, 'product', product.id]">
             <span class="product-card__image-wrap">
               <img [src]="product.image" [alt]="productName(product, selectedCategory.slug, languageService.language())" class="product-card__image" />
@@ -62,6 +62,8 @@
               </span>
             </span>
           </a>
+        } @empty {
+          <p class="empty-products" role="status">{{ languageService.isArabic() ? 'لا توجد منتجات في هذا التصنيف حالياً.' : 'No products are currently available in this category.' }}</p>
         }
       </section>
     } @else {
