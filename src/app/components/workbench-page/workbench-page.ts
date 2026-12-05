@@ -15,6 +15,7 @@ export class WorkbenchPage {
   protected readonly status = signal('جارٍ تحميل المسودة...');
   protected readonly loaded = signal(false);
   protected readonly catalogChanged = signal(false);
+  protected readonly darkMode = signal(this.readDarkMode());
   protected readonly importPreview = signal<Array<{ row: number; product: DraftProduct; action: 'إضافة' | 'تحديث' | 'مطابق' | 'خطأ'; issue?: string }>>([]);
   protected readonly importPending = signal<DraftProduct[]>([]);
   protected readonly activeCategoryRows = computed(() => this.rows().filter((row) => row.categoryId === this.activeCategoryId() && (!this.search() || `${row.name} ${row.description}`.toLocaleLowerCase().includes(this.search().toLocaleLowerCase()))));
@@ -26,6 +27,10 @@ export class WorkbenchPage {
   constructor() { void this.initialize(); effect(() => { const changedRows = this.rows(); const serialized = JSON.stringify(changedRows); if (this.loaded() && serialized !== this.lastObservedRows && !this.saving) { this.lastObservedRows = serialized; this.queueSave(changedRows); } }); }
 
   protected selected(): DraftProduct | undefined { return this.rows().find((row) => row.id === this.selectedId()); }
+  protected toggleDarkMode(): void {
+    this.darkMode.update((enabled) => !enabled);
+    try { localStorage.setItem('laluna-workbench-dark-mode', String(this.darkMode())); } catch { /* Optional preference persistence. */ }
+  }
   protected chooseCategory(id: string): void { this.activeCategoryId.set(id); this.selectedId.set(''); this.search.set(''); }
   protected categoryName(id: string): string { return this.catalog.categories().find((category) => category.id === id)?.name ?? 'اختر تصنيفاً'; }
   protected categoryCount(id: string): number { return this.rows().filter((row) => row.categoryId === id).length; }
@@ -158,6 +163,7 @@ export class WorkbenchPage {
   }
   private fromProduct(product: import('../../models/product.model').CatalogProduct): DraftProduct { return { id: product.id, categoryId: product.categoryId ?? this.catalog.categories().find((item) => item.slug === product.categorySlug)?.id ?? '', name: product.name, price: product.price, description: product.description, ingredients: [...product.ingredients], featured: Boolean(product.featured), needsImage: !product.image }; }
   private fingerprint(): string { return this.catalog.products().map((product) => `${product.id}:${product.name}:${product.price}`).sort().join('|'); }
+  private readDarkMode(): boolean { try { return localStorage.getItem('laluna-workbench-dark-mode') === 'true'; } catch { return false; } }
   private normalize(value: string): string { return value.normalize('NFKC').toLocaleLowerCase().replace(/[\u064B-\u065F\u0670\u0640]/g, '').replace(/[إأآ]/g, 'ا').replace(/ى/g, 'ي').replace(/\s+/g, ' ').trim(); }
   private headerKey(value: unknown): string { const key = this.normalize(String(value ?? '')).replace(/[_-]+/g, ' ').replace(/[()]/g, '').trim(); if (['id', 'product id', 'product_id', 'معرف المنتج', 'معرّف المنتج', 'كود المنتج'].includes(key)) return 'id'; if (['category id', 'category_id', 'categoryid', 'معرف التصنيف', 'كود التصنيف'].includes(key)) return 'categoryId'; if (['category', 'category name', 'التصنيف', 'التصنيف', 'القسم', 'الفئة'].includes(key)) return 'category'; if (['name', 'product', 'product name', 'item', 'اسم المنتج', 'المنتج', 'الصنف', 'اسم الصنف'].includes(key)) return 'name'; if (['price', 'price syp', 'new price', 'السعر', 'السعر الجديد', 'السعر ل س'].includes(key)) return 'price'; if (['description', 'الوصف'].includes(key)) return 'description'; if (['ingredients', 'المكونات'].includes(key)) return 'ingredients'; if (['featured', 'مميز', 'منتج مميز'].includes(key)) return 'featured'; return key; }
   private asBoolean(value: unknown, fallback: boolean): boolean { if (typeof value === 'boolean') return value; if (value === 1 || String(value).toLocaleLowerCase() === 'true' || String(value) === 'نعم') return true; if (value === 0 || String(value).toLocaleLowerCase() === 'false' || String(value) === 'لا') return false; return fallback; }
