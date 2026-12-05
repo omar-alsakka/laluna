@@ -12,7 +12,9 @@
   </div>
 
   <div class="page-content section-shell">
-    @if (category(); as selectedCategory) {
+    @if (catalog.loading()) { <p>{{ languageService.isArabic() ? 'جار تحميل القائمة...' : 'Loading menu...' }}</p> }
+    @else if (catalog.error()) { <p role="alert">{{ catalog.error() }}</p> }
+    @else if (category(); as selectedCategory) {
       <a class="back-link" routerLink="/">{{ languageService.isArabic() ? 'رجوع للقائمة الرئيسية' : 'Back to main menu' }}</a>
 
       <header class="category-hero">
@@ -24,16 +26,24 @@
         <img [src]="selectedCategory.image" [alt]="languageService.isArabic() ? selectedCategory.name : categoryNames[selectedCategory.slug]" width="190" height="190" fetchpriority="high" />
       </header>
 
+      <div class="order-type-switch" [attr.aria-label]="languageService.isArabic() ? 'نوع الطلب' : 'Order type'">
+        <span>{{ languageService.isArabic() ? 'نوع الطلب' : 'Order type' }}</span>
+        <button type="button" [class.active]="cart.orderType() === 'dine-in'" (click)="changeOrderType('dine-in')">{{ languageService.isArabic() ? 'داخل الكافيه' : 'Dine-in' }}</button>
+        <button type="button" [class.active]="cart.orderType() === 'take-away'" (click)="changeOrderType('take-away')">{{ languageService.isArabic() ? 'طلب خارجي' : 'Take Away' }}</button>
+      </div>
+
       <section class="products-grid" [attr.aria-label]="languageService.isArabic() ? selectedCategory.name : categoryNames[selectedCategory.slug]">
-        @for (product of selectedCategory.products; track product.id) {
+        @for (product of categoryProducts(); track product.id) {
           <a class="product-card" [routerLink]="['/category', selectedCategory.slug, 'product', product.id]">
             <span class="product-card__image-wrap">
-              <img [src]="product.image" [alt]="productName(product, selectedCategory.slug, languageService.language())" class="product-card__image" loading="lazy" />
+              <img [src]="product.image" [alt]="productName(product, selectedCategory.slug, languageService.language())" class="product-card__image" />
             </span>
             <span class="product-card__body">
               <span class="product-card__header">
                 <h2>{{ productName(product, selectedCategory.slug, languageService.language()) }}</h2>
-                <strong>{{ product.price }}</strong>
+                  @if (cart.orderType() === 'take-away' && effectiveDiscount(product)) {
+                    <strong class="discounted-price"><del>{{ product.price.toLocaleString('en-US') }} ل.س</del><b>{{ priceAfterDiscount(product).toLocaleString('en-US') }} ل.س</b><small>{{ languageService.isArabic() ? 'طلب خارجي' : 'Take Away' }} {{ effectiveDiscount(product) }}%</small></strong>
+                  } @else { <strong>{{ product.price.toLocaleString('en-US') }} ل.س</strong> }
               </span>
               <span class="product-card__ingredients">
                 @for (ingredient of ingredients(product.ingredients, languageService.language()).slice(0, 4); track ingredient) {
@@ -52,6 +62,8 @@
               </span>
             </span>
           </a>
+        } @empty {
+          <p class="empty-products" role="status">{{ languageService.isArabic() ? 'لا توجد منتجات في هذا التصنيف حالياً.' : 'No products are currently available in this category.' }}</p>
         }
       </section>
     } @else {
@@ -62,4 +74,14 @@
       </section>
     }
   </div>
+  @if (orderChoiceOpen() && category(); as selectedCategory) {
+    <div class="order-modal-backdrop" role="presentation">
+      <section class="order-modal" role="dialog" aria-modal="true" [attr.aria-label]="languageService.isArabic() ? 'اختر نوع الطلب' : 'Choose order type'">
+        <p>{{ languageService.isArabic() ? 'قبل استعراض القائمة' : 'Before browsing the menu' }}</p>
+        <h2>{{ languageService.isArabic() ? 'كيف تفضّل طلبك؟' : 'How would you like your order?' }}</h2>
+        <button type="button" class="order-choice" (click)="chooseOrderType('dine-in')"><strong>{{ languageService.isArabic() ? 'داخل الكافيه' : 'Dine-in' }}</strong><span>{{ languageService.isArabic() ? 'السعر الأساسي بدون خصم' : 'Regular price, no discount' }}</span></button>
+        <button type="button" class="order-choice order-choice--discount" (click)="chooseOrderType('take-away')"><strong>{{ languageService.isArabic() ? 'طلب خارجي' : 'Take Away' }}</strong><span>{{ languageService.isArabic() ? 'خصم يصل إلى' : 'Discount up to' }} {{ highestDiscount() }}%</span></button>
+      </section>
+    </div>
+  }
 </main>

@@ -49,7 +49,7 @@
             {{ languageService.isArabic() ? 'منيو' : 'Menu' }}
           </button>
           <ul class="dropdown__menu" [attr.aria-label]="languageService.isArabic() ? 'منيو' : 'Menu'">
-            @for (category of categories; track category.slug) {
+            @for (category of categories(); track category.slug) {
               <li>
                 <a [routerLink]="['/category', category.slug]" (click)="closeMenu()">
                   {{ languageService.isArabic() ? category.name : categoryNames[category.slug] }}
@@ -68,6 +68,7 @@
 
   @if (cart.lastAddedItem(); as addedItem) {
     <div class="cart-toast" role="status" aria-live="polite">
+      <span class="cart-toast__icon">✓</span>
       <span>
         {{ languageService.isArabic() ? 'تمت إضافة' : 'Added' }}
         <strong>{{ productName(addedItem.product, addedItem.categorySlug, languageService.language()) }}</strong>

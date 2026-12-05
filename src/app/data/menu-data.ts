@@ -1,10 +1,10 @@
 import { Category } from '../models/product.model';
 
 const imagePath = 'assets/img/';
-const logoImage = `${imagePath}logo2.webp`;
+const logoImage = `${imagePath}logo2.jpeg`;
 
 function product(id: number, name: string, price: number | string, ingredients: string[], image = logoImage, featured = false) {
-  return { id, name, image: image.replace(/\.(?:png|jpe?g)$/i, '.webp'), price: `${price} ل.س`, ingredients, featured };
+  return { id: `legacy-${id}`, legacyId: id, name, image, price: Number(String(price).replace(/[^0-9]/g, '')), description: ingredients.join('، '), ingredients, featured };
 }
 
 export const categories: Category[] = [
@@ -13,7 +13,7 @@ export const categories: Category[] = [
     name: 'مشروبات ساخنة',
     subtitle: 'Hot Drinks',
     description: 'قهوة كلاسيكية، لاتيه، شوكولا ساخنة، وشاي بنكهات دافئة.',
-    image: `${imagePath}مشروبات ساخنه شاي.webp`,
+    image: `${imagePath}مشروبات ساخنه شاي.jpeg`,
     products: [
       product(1, 'اسبريسو عادي', 120, ['قهوة اسبريسو مركزة']),
       product(2, 'اسبريسو دبل', 150, ['جرعتان اسبريسو']),
@@ -48,7 +48,7 @@ export const categories: Category[] = [
     name: 'مشروبات باردة',
     subtitle: 'Cold Drinks',
     description: 'مشروبات منعشة، موهيتو، آيس تي، وصودا بنكهات فواكه.',
-    image: `${imagePath}موهيتو مشروبات بارده.webp`,
+    image: `${imagePath}موهيتو مشروبات بارده.jpeg`,
     products: [
       product(1, 'آيس تي نكهات', 300, ['شاي بارد', 'دراق أو ليمون']),
       product(2, 'آيس شوكلات', 200, ['حليب بارد', 'شوكولا']),
@@ -64,7 +64,7 @@ export const categories: Category[] = [
     name: 'قهوة باردة',
     subtitle: 'Iced Coffee',
     description: 'آيس لاتيه، فرابتشينو، موكا، وأصناف قهوة باردة بطعم كريمي.',
-    image: `${imagePath}قهوة باردة ايس امريكانو.webp`,
+    image: `${imagePath}قهوة باردة ايس امريكانو.jpeg`,
     products: [
       product(1, 'الكاسة والبزبزة', 400, ['سبانش لاتيه', 'صوص حسب النكهة']),
       product(2, 'آيس موكا', 250, ['اسبريسو', 'حليب', 'ثلج', 'مركز الشوكولا'], `${imagePath}قهوة باردة ايس موكا.jpeg`, true),
@@ -87,7 +87,7 @@ export const categories: Category[] = [
     name: 'عصائر',
     subtitle: 'Fresh Juices',
     description: 'عصائر طبيعية وفواكه مشكلة مع خيارات باللتر.',
-    image: `${imagePath}عصير برتقال.webp`,
+    image: `${imagePath}عصير برتقال.jpeg`,
     products: [
       product(1, 'عصير برتقال', 230, ['برتقال طبيعي'], `${imagePath}عصير برتقال.jpeg`),
       product(2, 'عصير فريز', 250, ['فريز طبيعي'], `${imagePath}عصير فريز.jpeg`, true),
@@ -119,7 +119,7 @@ export const categories: Category[] = [
     name: 'ميلك شيك',
     subtitle: 'Milkshake',
     description: 'ميلك شيك غني بالآيس كريم والنكهات المحبوبة.',
-    image: `${imagePath}ميلك شيك لالونا.webp`,
+    image: `${imagePath}ميلك شيك لالونا.jpeg`,
     products: [
       product(1, 'ميلك شيك شوكولا', 325, ['آيس كريم الشوكولا', 'حليب بارد', 'شراب الشوكولا'], `${imagePath}ميلك شيك شوكولا.jpg.jpeg`, true),
       product(2, 'ميلك شيك فريز', 325, ['فراولة طازجة', 'حليب بارد', 'آيس كريم الفراولة'], `${imagePath}ميلك شيك فريز.jpeg`),
@@ -138,7 +138,7 @@ export const categories: Category[] = [
     name: 'كوكتيل',
     subtitle: 'Cocktails',
     description: 'كوكتيلات طبقات وفواكه مع قشطة وعسل وأفوكادو.',
-    image: `${imagePath}كوكتيل افكادو.webp`,
+    image: `${imagePath}كوكتيل افكادو.jpeg`,
     products: [
       product(1, 'كوكتيل فواكه', 350, ['فواكه مشكلة', 'عصير طبيعي'], `${imagePath}كوكتيل كيوي وفريز.jpeg`),
       product(2, 'كوكتيل حليب وموز', 250, ['حليب', 'موز'], `${imagePath}كوكتيل حليب وموز.jpg.jpeg`),
@@ -164,7 +164,7 @@ export const categories: Category[] = [
     name: 'كريبات',
     subtitle: 'Crepes & Waffles',
     description: 'كريب ووافل بنكهات الشوكولا، اللوتس، الفواكه، والقشطة.',
-    image: `${imagePath}كريب لالونا.webp`,
+    image: `${imagePath}كريب لالونا.jpeg`,
     products: [
       product(1, 'كريب شوكولا', 275, ['عجينة كريب', 'صوص شوكولا'], `${imagePath}كريب شوكولاته.jpeg`, true),
       product(2, 'كريب وايت', 275, ['عجينة كريب', 'صوص وايت'], `${imagePath}كريب وايت.jpg.jpeg`),
@@ -187,7 +187,7 @@ export const categories: Category[] = [
     name: 'سلطات فواكه',
     subtitle: 'Fruit Salads',
     description: 'سلطات فواكه طازجة مع خيارات دايت أو قشطة وعسل.',
-    image: `${imagePath}سلطه فواكه.webp`,
+    image: `${imagePath}سلطه فواكه.jpeg`,
     products: [
       product(1, 'سلطة فواكه', 380, ['فواكه مشكلة', 'شوكولا'], `${imagePath}سلطه فواكه.jpeg`, true),
       product(2, 'سلطة فواكه دايت', 300, ['فواكه مشكلة بدون إضافات']),
@@ -199,7 +199,7 @@ export const categories: Category[] = [
     name: 'حلويات',
     subtitle: 'Desserts',
     description: 'بان كيك، كيك فوندون، تيراميسو، وتريليشيا بنكهات متعددة.',
-    image: `${imagePath}حلويات فوندون مع بوظه.webp`,
+    image: `${imagePath}حلويات فوندون مع بوظه.jpeg`,
     products: [
       product(1, 'ميني بان كيك', 180, ['قطع بان كيك صغيرة', 'صوص'], `${imagePath}كريب بان كيك.jpeg`),
       product(2, 'ميني فوتشيني مع بوظة', 240, ['فوتشيني كريب', 'بوظة'], logoImage),
@@ -225,6 +225,7 @@ export const categories: Category[] = [
     ]
   }
 ];
+
 export const featuredProducts = categories
   .flatMap((category) =>
     category.products
@@ -238,5 +239,5 @@ export function getCategoryBySlug(slug: string): Category | undefined {
 }
 
 export function getProductByCategoryAndId(categorySlug: string, productId: number) {
-  return getCategoryBySlug(categorySlug)?.products.find((item) => item.id === productId);
+  return getCategoryBySlug(categorySlug)?.products.find((item) => item.legacyId === productId);
 }

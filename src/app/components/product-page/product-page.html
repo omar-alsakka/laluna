@@ -12,7 +12,9 @@
   </div>
 
   <div class="page-content section-shell">
-    @if (product(); as selectedProduct) {
+    @if (catalog.loading()) { <p>{{ languageService.isArabic() ? 'جار تحميل القائمة...' : 'Loading menu...' }}</p> }
+    @else if (catalog.error()) { <p role="alert">{{ catalog.error() }}</p> }
+    @else if (product(); as selectedProduct) {
       <a class="back-link" [routerLink]="['/category', category()?.slug]">
         {{ languageService.isArabic() ? 'رجوع إلى' : 'Back to' }}
         {{ languageService.isArabic() ? category()?.name : categoryNames[category()?.slug ?? ''] }}
@@ -30,9 +32,9 @@
 
           <div class="price-box">
             <span>{{ languageService.isArabic() ? 'السعر' : 'Price' }}</span>
-            <strong>{{ selectedProduct.price }}</strong>
+            @if (cart.orderType() === 'take-away' && productDiscount()) { <strong class="discounted-price"><del>{{ selectedProduct.price.toLocaleString('en-US') }} ل.س</del><b>{{ discountedPrice().toLocaleString('en-US') }} ل.س</b><small>{{ languageService.isArabic() ? 'طلب خارجي' : 'Take Away' }} {{ productDiscount() }}%</small></strong> }
+            @else { <strong>{{ selectedProduct.price.toLocaleString('en-US') }} ل.س</strong> }
           </div>
-
           <div class="order-box">
             <div class="quantity-control" [attr.aria-label]="languageService.isArabic() ? 'اختيار الكمية' : 'Choose quantity'">
               <button type="button" (click)="decrementQuantity()">-</button>

@@ -1,10 +1,10 @@
-import { Component, inject } from '@angular/core';
+import { Component, inject, OnDestroy, OnInit } from '@angular/core';
 import { RouterLink } from '@angular/router';
 
-import { featuredProducts } from '../../data/menu-data';
+import { CatalogService } from '../../services/catalog.service';
 import { productName } from '../../data/translations';
 import { LanguageService } from '../../services/language.service';
-import { MenuOrderService } from '../../services/menu-order.service';
+import { CartService } from '../../services/cart.service';
 
 @Component({
   selector: 'app-home',
@@ -12,11 +12,13 @@ import { MenuOrderService } from '../../services/menu-order.service';
   templateUrl: './home.html',
   styleUrl: './home.scss'
 })
-export class Home {
-  protected readonly categories = inject(MenuOrderService).orderedCategories;
-  protected readonly featuredProducts = featuredProducts;
-  protected readonly productName = productName;
+export class Home implements OnInit, OnDestroy {
+  protected readonly catalog = inject(CatalogService);
   protected readonly languageService = inject(LanguageService);
+  protected readonly cart = inject(CartService);
+  protected readonly categories = this.catalog.categories;
+  protected readonly featuredProducts = () => this.catalog.products().filter((product) => product.featured).slice(0, 5);
+  protected readonly productName = productName;
 
   protected readonly categoryNames: Record<string, string> = {
     'hot-drinks': 'Hot Drinks',
@@ -29,4 +31,10 @@ export class Home {
     'fruit-salads': 'Fruit Salads',
     desserts: 'Desserts'
   };
+
+  protected featuredDiscount(product: import('../../models/product.model').CatalogProduct): number { return this.catalog.productDiscount(product); }
+  protected featuredPrice(product: import('../../models/product.model').CatalogProduct): number { return Math.round(product.price * (100 - this.featuredDiscount(product)) / 100); }
+
+  ngOnInit(): void { void this.catalog.loadCatalog(); this.catalog.startRealtime(); }
+  ngOnDestroy(): void { this.catalog.stopRealtime(); }
 }

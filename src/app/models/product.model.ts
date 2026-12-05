@@ -1,8 +1,11 @@
 export interface Product {
-  id: number;
+  id: string;
+  legacyId?: number;
+  sortOrder?: number;
   name: string;
   image: string;
-  price: string;
+  price: number;
+  description: string;
   ingredients: string[];
   featured?: boolean;
 }
@@ -14,4 +17,14 @@ export interface Category {
   description: string;
   image: string;
   products: Product[];
+  parentId?: string;
+}
+
+export interface CatalogProduct extends Product {
+  categoryId?: string;
+  categorySlug: string;
+  categoryName: string;
+  categorySubtitle: string;
+  categoryDescription: string;
+  categoryImage: string;
 }

@@ -1,0 +1,216 @@
+<main class="admin" dir="rtl" [class.admin--dark]="darkMode()">
+  <header class="admin__header">
+    <div><p class="eyebrow">لالونا كوفي</p><h1>إدارة المنتجات</h1></div>
+    @if (catalog.session()) {
+      <div class="header-actions">
+        <button type="button" class="theme-toggle" [attr.aria-pressed]="darkMode()" (click)="toggleDarkMode()">
+          <span class="theme-toggle__icon" aria-hidden="true">{{ darkMode() ? '☼' : '☾' }}</span>
+          <span>{{ darkMode() ? 'الوضع الفاتح' : 'الوضع الداكن' }}</span>
+        </button>
+        <button type="button" class="button button--quiet" (click)="activeTab.set('discounts')">الخصومات</button>
+        <button type="button" class="button button--quiet" (click)="setTab('reorder')">إعادة ترتيب المنيو</button>
+        <button type="button" class="button button--quiet" (click)="openAudit()">سجل التعديلات</button>
+        <button type="button" class="button button--quiet" (click)="logout()">تسجيل الخروج</button>
+      </div>
+    }
+  </header>
+
+  @if (!catalog.session()) {
+    <section class="panel login">
+      <p class="eyebrow">لوحة التحكم</p><h2>تسجيل دخول الإدارة</h2>
+      <form (submit)="$event.preventDefault(); login(email.value, password.value)">
+        <label>البريد الإلكتروني<input #email type="email" autocomplete="username" required /></label>
+        <label>كلمة المرور<input #password type="password" autocomplete="current-password" required /></label>
+        <button class="button" type="submit" [disabled]="busy()">{{ busy() ? 'جارٍ التحقق...' : 'دخول' }}</button>
+      </form>
+      <p class="notice">الدخول متاح فقط للحسابات الإدارية المعتمدة.</p>
+    </section>
+  } @else {
+      <nav class="admin-tabs" aria-label="إدارة الكتالوج">
+      <button type="button" [class.active]="activeTab() === 'catalog'" (click)="setTab('catalog')">المنتجات والتصنيفات</button>
+      <button type="button" [class.active]="activeTab() === 'discounts'" (click)="setTab('discounts')">الخصومات</button>
+      <button type="button" [class.active]="activeTab() === 'reorder'" (click)="setTab('reorder')">إعادة الترتيب</button>
+      </nav>
+
+    @if (activeTab() === 'catalog') {
+    <section class="toolbar">
+      <label class="search"><span>بحث في جميع المنتجات</span><input type="search" [ngModel]="search()" (ngModelChange)="search.set($event)" name="catalogSearch" placeholder="اسم المنتج أو التصنيف أو المكونات..." /></label>
+      <div class="toolbar-actions"><label class="button button--quiet import-button">رفع ملف أسعار Excel<input type="file" accept=".xlsx" (change)="previewPriceImport($event)" [disabled]="busy()" /></label><button type="button" class="button button--quiet" (click)="addCategory()">＋ إضافة تصنيف</button><button type="button" class="button" (click)="addProduct()">＋ إضافة منتج جديد</button></div>
+    </section>
+
+    @if (priceImportRows().length) {
+      <section class="panel">
+        <div class="section-title"><div><p class="eyebrow">مراجعة قبل الحفظ</p><h2>معاينة تحديث الأسعار <span>{{ priceImportUpdates() }} أسعار جديدة</span></h2></div><button type="button" class="button button--quiet" (click)="priceImportRows.set([])">إلغاء المعاينة</button></div>
+        <p class="notice">تتم المطابقة بالاسم الكامل فقط. الأصناف غير الموجودة أو المكررة ستُتجاهل. سيتم تغيير السعر فقط.</p>
+        <div class="price-import__table-wrap"><table class="price-import__table"><thead><tr><th>الصنف في الملف</th><th>المنتج المطابق</th><th>السعر الحالي</th><th>السعر الجديد</th><th>الحالة</th></tr></thead><tbody>
+          @for (row of priceImportRows(); track row.row) {
+            <tr><td>{{ row.name || 'بدون اسم' }}</td><td>{{ row.product?.name || '—' }}</td><td>{{ row.product?.price?.toLocaleString('en-US') || '—' }}</td><td>{{ row.price.toLocaleString('en-US') }}</td><td>{{ row.issue || 'سيتم تحديث السعر' }}</td></tr>
+          }
+        </tbody></table></div>
+        <div class="form-actions"><button type="button" class="button" [disabled]="busy() || !priceImportUpdates()" (click)="applyPriceImport()">{{ busy() ? 'جارٍ التحديث...' : 'تأكيد تحديث الأسعار' }}</button></div>
+      </section>
+    }
+
+    @if (search().trim()) {
+      <section class="catalog-section">
+        <div class="section-title"><div><p class="eyebrow">نتائج البحث الشامل</p><h2>المنتجات <span>{{ filteredProducts().length }}</span></h2></div></div>
+        <div class="product-grid">
+          @for (product of filteredProducts(); track product.id) {
+            <article class="product-card">
+              <img class="product-card__image" [src]="catalog.imageUrl(product.image)" [alt]="product.name" />
+              <div class="product-card__body"><span class="product-card__category">{{ product.categoryName }}</span><h3>{{ product.name }}</h3><strong>{{ product.price.toLocaleString('en-US') }} ل.س</strong></div>
+              <div class="card-actions"><button type="button" class="text-button" (click)="edit(product)">تعديل</button><button type="button" class="text-button text-button--danger" (click)="remove(product)">حذف</button></div>
+            </article>
+          } @empty { <p class="notice">لا توجد نتائج مطابقة.</p> }
+        </div>
+      </section>
+    } @else if (!selectedCategoryId()) {
+      <section class="catalog-section">
+        <div class="section-title"><div><p class="eyebrow">الكتالوج</p><h2>اختر تصنيفاً</h2></div><span class="muted">{{ catalog.categoryRows().length }} تصنيفات</span></div>
+        <div class="category-grid">
+          @for (category of catalog.categoryRows(); track category.id) {
+            @if (!category.parentId) {
+            <div class="category-card-wrap">
+            <button type="button" class="category-card" (click)="showCategory(category.id)">
+              <img [src]="catalog.imageUrl(category.image)" [alt]="category.name" />
+              <span class="category-card__details"><strong>{{ category.name }}</strong><small>{{ category.subtitle }}</small><b>{{ categoryCount(category.id) }} منتج</b></span>
+              <span class="category-card__arrow">←</span>
+            </button>
+            <button type="button" class="text-button category-edit-button" (click)="editCategory(category)">تعديل التصنيف</button>
+            @for (child of catalog.categoryRows(); track child.id) { @if (child.parentId === category.id) {
+              <div class="category-card-wrap category-card-wrap--child">
+                <button type="button" class="category-card" (click)="showCategory(child.id)">
+                  <img [src]="catalog.imageUrl(child.image)" [alt]="child.name" />
+                  <span class="category-card__details"><strong>{{ child.name }}</strong><small>{{ child.subtitle }} · تصنيف فرعي</small><b>{{ categoryCount(child.id) }} منتج</b></span>
+                  <span class="category-card__arrow">←</span>
+                </button>
+                <button type="button" class="text-button category-edit-button" (click)="editCategory(child)">تعديل التصنيف</button>
+              </div>
+            } }
+            </div>
+            }
+          }
+        </div>
+      </section>
+    } @else {
+      <section class="catalog-section">
+        <div class="section-title category-heading">
+          <button type="button" class="button button--quiet" (click)="showAllProducts()">→ كل التصنيفات</button>
+          <div><p class="eyebrow">{{ selectedCategory()?.subtitle }}</p><h2>{{ selectedCategory()?.name }} <span>{{ filteredProducts().length }}</span></h2></div>
+        </div>
+        <div class="product-grid">
+          @for (product of filteredProducts(); track product.id) {
+            <article class="product-card">
+              <img class="product-card__image" [src]="catalog.imageUrl(product.image)" [alt]="product.name" />
+              <div class="product-card__body"><h3>{{ product.name }}</h3><p>{{ product.description }}</p><strong>{{ product.price.toLocaleString('en-US') }} ل.س</strong></div>
+              <div class="card-actions"><button type="button" class="text-button" (click)="edit(product)">تعديل</button><button type="button" class="text-button text-button--danger" (click)="remove(product)">حذف</button></div>
+            </article>
+          } @empty { <p class="notice">لا توجد منتجات في هذا التصنيف.</p> }
+        </div>
+      </section>
+    }
+    } @else if (activeTab() === 'reorder') {
+      <section class="catalog-section reorder-section">
+        <div class="section-title"><div><p class="eyebrow">ترتيب ظهور الأصناف والمنتجات</p><h2>إعادة ترتيب المنيو</h2></div></div>
+        <section class="panel reorder-panel">
+          <div class="section-title"><div><p class="eyebrow">01</p><h2>ترتيب التصنيفات</h2></div><span class="muted">يظهر أولاً في واجهة المنيو</span></div>
+          <ol class="reorder-list">
+            @for (category of reorderCategories(); track category.id; let index = $index) {
+              <li class="reorder-row"><span class="reorder-index">{{ (index + 1).toString().padStart(2, '0') }}</span><img [src]="catalog.imageUrl(category.image)" [alt]="''" /><span class="reorder-name">{{ category.name }}<small>{{ category.subtitle }}</small></span><span class="reorder-controls"><button type="button" [disabled]="busy() || index === 0" (click)="moveCategory(index, -1)" [attr.aria-label]="'تحريك ' + category.name + ' للأعلى'">↑</button><button type="button" [disabled]="busy() || index === reorderCategories().length - 1" (click)="moveCategory(index, 1)" [attr.aria-label]="'تحريك ' + category.name + ' للأسفل'">↓</button></span></li>
+            }
+          </ol>
+        </section>
+        <section class="panel reorder-panel">
+          <div class="section-title reorder-products-heading"><div><p class="eyebrow">02</p><h2>ترتيب المنتجات</h2></div><label>اختاري التصنيف<select [value]="reorderCategoryId()" (change)="reorderCategoryId.set($any($event.target).value)">@for (category of reorderCategories(); track category.id) { <option [value]="category.slug">{{ category.name }}</option> }</select></label></div>
+          <ol class="reorder-list">
+            @for (product of reorderProducts(); track product.id; let index = $index) {
+              <li class="reorder-row"><span class="reorder-index">{{ (index + 1).toString().padStart(2, '0') }}</span><img [src]="catalog.imageUrl(product.image)" [alt]="''" /><span class="reorder-name">{{ product.name }}<small>{{ product.price.toLocaleString('en-US') }} ل.س</small></span><span class="reorder-controls"><button type="button" [disabled]="busy() || index === 0" (click)="moveProduct(index, -1)" [attr.aria-label]="'تحريك ' + product.name + ' للأعلى'">↑</button><button type="button" [disabled]="busy() || index === reorderProducts().length - 1" (click)="moveProduct(index, 1)" [attr.aria-label]="'تحريك ' + product.name + ' للأسفل'">↓</button></span></li>
+            }
+            @empty { <li class="notice">لا توجد منتجات في هذا التصنيف.</li> }
+          </ol>
+        </section>
+      </section>
+    } @else if (activeTab() === 'discounts') {
+      <section class="panel discount-manager">
+        <div class="section-title"><div><p class="eyebrow">طلب خارجي · Take Away</p><h2>إدارة الخصومات</h2></div><button type="button" class="button" (click)="showDiscountForm()">＋ خصم جديد</button></div>
+        <div class="discount-form">
+          <label>نوع الخصم<select [ngModel]="discountTargetType()" (ngModelChange)="setDiscountTargetType($event)" name="discountTargetType"><option value="category">على تصنيفات</option><option value="product">على منتجات</option></select></label>
+          <label>نسبة الخصم (%)<input type="number" min="1" max="99" [ngModel]="discountPercentage()" (ngModelChange)="discountPercentage.set(+$event)" name="discountPercentage" /></label>
+          @if (discountTargetType() === 'product') { <label class="wide">بحث عن منتج<input type="search" [ngModel]="discountSearch()" (ngModelChange)="discountSearch.set($event)" name="discountSearch" placeholder="اكتب اسم المنتج أو التصنيف" /></label> }
+          <fieldset class="target-picker wide"><legend>{{ discountTargetType() === 'category' ? 'اختر تصنيفاً أو أكثر' : 'اختر منتجاً أو أكثر' }}</legend>
+            @if (discountTargetType() === 'category') {
+              @for (category of catalog.categoryRows(); track category.id) { <label class="target-option"><input type="checkbox" [checked]="isDiscountTargetSelected(category.slug)" (change)="toggleDiscountTarget(category.slug, $any($event.target).checked)" /><span>{{ category.name }}</span><small>{{ category.subtitle }}</small></label> }
+            } @else {
+              @for (product of visibleProducts(); track product.id) { <label class="target-option"><input type="checkbox" [checked]="isDiscountTargetSelected(product.id)" (change)="toggleDiscountTarget(product.id, $any($event.target).checked)" /><img [src]="catalog.imageUrl(product.image)" [alt]="" /><span>{{ product.name }}</span><small>{{ product.categoryName }}</small></label> }
+            }
+          </fieldset>
+          <div class="discount-form-actions"><button type="button" class="button" [disabled]="busy()" (click)="saveDiscount()">{{ busy() ? 'جارٍ الحفظ...' : discountSelectionIsEditing() ? 'حفظ تعديل الخصم' : 'حفظ الخصم' }}</button>@if (discountSelectionIsEditing()) { <button type="button" class="button button--quiet" (click)="clearDiscountEdit()">إلغاء التعديل</button> }</div>
+        </div>
+      </section>
+      <section class="catalog-section">
+        <div class="section-title"><div><p class="eyebrow">العروض السارية</p><h2>الخصومات الحالية <span>{{ activeDiscounts().length }}</span></h2></div></div>
+        <div class="discount-list">
+          @for (discount of activeDiscounts(); track discount.$id) {
+            <article class="discount-row"><strong class="discount-rate">{{ discount.percentage }}%</strong><div><b>{{ discount.targetType === 'category' ? 'خصم على تصنيفات' : 'خصم على منتجات' }}</b><p>{{ discountTargetLabel(discount) }}</p></div><button type="button" class="text-button" (click)="startEditDiscount(discount)">تعديل</button><button type="button" class="text-button text-button--danger" [disabled]="busy()" (click)="cancelDiscount(discount)">إلغاء الخصم</button></article>
+          }
+          @empty { <p class="notice">لا توجد خصومات نشطة.</p> }
+        </div>
+      </section>
+    }
+  }
+
+  @if (productModalOpen()) {
+    <div class="modal-backdrop" (click)="closeProductModal()" (keydown.escape)="closeProductModal()">
+      <section class="modal panel" role="dialog" aria-modal="true" aria-labelledby="product-modal-title" (click)="$event.stopPropagation()">
+        <header class="modal__header"><div><p class="eyebrow">{{ form().id ? 'تعديل منتج' : 'منتج جديد' }}</p><h2 id="product-modal-title">{{ form().id ? form().name : 'إضافة منتج إلى القائمة' }}</h2></div><button type="button" class="close-button" aria-label="إغلاق" (click)="closeProductModal()">×</button></header>
+        <form class="product-form" (submit)="$event.preventDefault(); save()">
+          <label>اسم المنتج<input [ngModel]="form().name" (ngModelChange)="update('name', $event)" name="name" required /></label>
+          <label>التصنيف<select [ngModel]="form().category_id" (ngModelChange)="update('category_id', $event)" name="category_id" required><option value="">اختر تصنيفاً</option>@for (category of catalog.categoryRows(); track category.id) { <option [value]="category.id">{{ category.name }}</option> }</select></label>
+          <label>السعر (ل.س)<input type="number" min="0" step="1" [ngModel]="form().price" (ngModelChange)="update('price', +$event)" name="price" required /></label>
+          <label class="wide">رابط الصورة<input type="text" [ngModel]="form().image" (ngModelChange)="useImageUrl($event)" name="image" placeholder="https://... أو مسار صورة" required /></label>
+          <label class="wide">رفع صورة (تحويل تلقائي إلى WebP/JPEG مضغوطة، أقل من 150KB)<input type="file" accept="image/*" (change)="upload($event)" /></label>
+          @if (imagePreview()) { <div class="image-preview wide"><img [src]="imagePreview()" [alt]="form().name || 'معاينة صورة المنتج'" /><span>معاينة الصورة</span></div> }
+          <label class="wide">الوصف<textarea rows="3" [ngModel]="form().description" (ngModelChange)="update('description', $event)" name="description"></textarea></label>
+          <label class="wide">المكونات، افصل بينها بفاصلة<input [ngModel]="form().ingredients.join(', ')" (ngModelChange)="updateIngredients($event)" name="ingredients" /></label>
+          <label class="check"><input type="checkbox" [ngModel]="form().featured" (ngModelChange)="update('featured', $event)" name="featured" /> منتج مميز</label>
+          <div class="form-actions"><button class="button" type="submit" [disabled]="busy()">{{ busy() ? 'جارٍ الحفظ...' : 'حفظ المنتج' }}</button>@if (form().id) { <button type="button" class="button button--danger" [disabled]="busy()" (click)="removeEditedProduct()">حذف المنتج</button> }<button type="button" class="button button--quiet" (click)="closeProductModal()">إلغاء</button></div>
+        </form>
+      </section>
+    </div>
+  }
+
+  @if (categoryModalOpen()) {
+    <div class="modal-backdrop" (click)="categoryModalOpen.set(false)">
+      <section class="modal panel" role="dialog" aria-modal="true" aria-labelledby="category-modal-title" (click)="$event.stopPropagation()">
+        <header class="modal__header"><div><p class="eyebrow">{{ categoryEditingId() ? 'تعديل تصنيف' : 'تصنيف جديد' }}</p><h2 id="category-modal-title">{{ categoryEditingId() ? categoryForm().name : 'إضافة تصنيف' }}</h2></div><button type="button" class="close-button" aria-label="إغلاق" (click)="categoryModalOpen.set(false)">×</button></header>
+        <form class="product-form" (submit)="$event.preventDefault(); submitCategory()">
+          <label>اسم التصنيف<input [ngModel]="categoryForm().name" (ngModelChange)="updateCategory('name', $event)" name="categoryName" required /></label>
+          <label>العنوان بالإنجليزية<input [ngModel]="categoryForm().subtitle" (ngModelChange)="updateCategory('subtitle', $event)" name="categorySubtitle" required /></label>
+          <label class="wide">تصنيف رئيسي (اختياري)<select [ngModel]="categoryForm().parentId" (ngModelChange)="updateCategory('parentId', $event)" name="categoryParent"><option value="">تصنيف رئيسي</option>@for (category of catalog.categoryRows(); track category.id) { @if (category.id !== categoryEditingId() && !category.parentId) { <option [value]="category.id">{{ category.name }}</option> } }</select></label>
+          <label class="wide">الوصف<textarea [ngModel]="categoryForm().description" (ngModelChange)="updateCategory('description', $event)" name="categoryDescription"></textarea></label>
+          <label class="wide">{{ categoryEditingId() ? 'تغيير صورة التصنيف من الكمبيوتر' : 'اختر صورة التصنيف من الكمبيوتر' }}<input type="file" accept="image/*" (change)="uploadCategoryImage($event)" [required]="!categoryForm().image" /></label>
+          @if (categoryForm().image) { <div class="image-preview wide"><img [src]="catalog.imageUrl(categoryForm().image)" [alt]="categoryForm().name || 'معاينة صورة التصنيف'" /><span>معاينة صورة التصنيف</span></div> }
+          <div class="form-actions"><button class="button" type="submit" [disabled]="busy()">حفظ التصنيف</button>@if (categoryEditingId()) { <button type="button" class="button button--danger" [disabled]="busy()" (click)="removeEditedCategory()">حذف التصنيف</button> }<button type="button" class="button button--quiet" (click)="categoryModalOpen.set(false)">إلغاء</button></div>
+        </form>
+      </section>
+    </div>
+  }
+
+  @if (auditModalOpen()) {
+    <div class="modal-backdrop" (click)="auditModalOpen.set(false)" (keydown.escape)="auditModalOpen.set(false)">
+      <section class="modal audit-modal panel" role="dialog" aria-modal="true" aria-labelledby="audit-title" (click)="$event.stopPropagation()">
+        <header class="modal__header"><div><p class="eyebrow">سجل دائم وغير قابل للحذف</p><h2 id="audit-title">سجل التعديلات</h2></div><div><button type="button" class="text-button" (click)="reloadAudit()">تحديث</button><button type="button" class="close-button" aria-label="إغلاق" (click)="auditModalOpen.set(false)">×</button></div></header>
+        <div class="audit-list">
+          @for (log of auditLogs(); track log.$id) {
+            <article class="audit-entry">
+              <span class="audit-entry__action" [class.audit-entry__action--create]="log.action === 'create'" [class.audit-entry__action--update]="log.action === 'update'" [class.audit-entry__action--delete]="log.action === 'delete'">{{ auditAction(log.action) }}</span>
+              <div class="audit-entry__content"><strong>{{ log.productName }}</strong><span>{{ log.categoryName }} · {{ log.details }}</span><small>{{ log.adminName }} · {{ log.createdAt | date:'medium' }}</small></div>
+            </article>
+          } @empty { <p class="notice">لا توجد تعديلات مسجلة بعد.</p> }
+        </div>
+      </section>
+    </div>
+  }
+
+  @if (message()) { <p class="notice notice--floating" role="status">{{ message() }}</p> }
+</main>

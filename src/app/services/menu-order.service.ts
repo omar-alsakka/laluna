@@ -6,7 +6,7 @@ import { categories } from '../data/menu-data';
 
 interface MenuOrder {
   categories: string[];
-  products: Record<string, number[]>;
+  products: Record<string, string[]>;
 }
 
 const storageKey = 'laluna-menu-order';
