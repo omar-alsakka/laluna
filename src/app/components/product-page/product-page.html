@@ -35,8 +35,6 @@
             @if (cart.orderType() === 'take-away' && productDiscount()) { <strong class="discounted-price"><del>{{ selectedProduct.price.toLocaleString('en-US') }} ل.س</del><b>{{ discountedPrice().toLocaleString('en-US') }} ل.س</b><small>{{ languageService.isArabic() ? 'طلب خارجي' : 'Take Away' }} {{ productDiscount() }}%</small></strong> }
             @else { <strong>{{ selectedProduct.price.toLocaleString('en-US') }} ل.س</strong> }
           </div>
-          <div class="order-type-switch"><button type="button" [class.active]="cart.orderType() === 'dine-in'" (click)="changeOrderType('dine-in')">{{ languageService.isArabic() ? 'داخل الكافيه' : 'Dine-in' }}</button><button type="button" [class.active]="cart.orderType() === 'take-away'" (click)="changeOrderType('take-away')">{{ languageService.isArabic() ? 'طلب خارجي' : 'Take Away' }}</button></div>
-
           <div class="order-box">
             <div class="quantity-control" [attr.aria-label]="languageService.isArabic() ? 'اختيار الكمية' : 'Choose quantity'">
               <button type="button" (click)="decrementQuantity()">-</button>
