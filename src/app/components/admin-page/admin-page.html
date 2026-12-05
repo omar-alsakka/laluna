@@ -22,7 +22,7 @@
         <label>كلمة المرور<input #password type="password" autocomplete="current-password" required /></label>
         <button class="button" type="submit" [disabled]="busy()">{{ busy() ? 'جارٍ التحقق...' : 'دخول' }}</button>
       </form>
-      <p class="notice">يجب أن يكون الحساب عضواً نشطاً في فريق إدارة Appwrite.</p>
+      <p class="notice">الدخول متاح فقط للحسابات الإدارية المعتمدة.</p>
     </section>
   } @else {
       <nav class="admin-tabs" aria-label="إدارة الكتالوج">
@@ -33,7 +33,7 @@
     @if (activeTab() === 'catalog') {
     <section class="toolbar">
       <label class="search"><span>بحث في جميع المنتجات</span><input type="search" [ngModel]="search()" (ngModelChange)="search.set($event)" name="catalogSearch" placeholder="اسم المنتج أو التصنيف أو المكونات..." /></label>
-      <button type="button" class="button" (click)="addProduct()">＋ إضافة منتج جديد</button>
+      <div class="toolbar-actions"><button type="button" class="button button--quiet" (click)="addCategory()">＋ إضافة تصنيف</button><button type="button" class="button" (click)="addProduct()">＋ إضافة منتج جديد</button></div>
     </section>
 
     @if (search().trim()) {
@@ -53,12 +53,13 @@
       <section class="catalog-section">
         <div class="section-title"><div><p class="eyebrow">الكتالوج</p><h2>اختر تصنيفاً</h2></div><span class="muted">{{ catalog.categoryRows().length }} تصنيفات</span></div>
         <div class="category-grid">
-          @for (category of catalog.categoryRows(); track category.$id) {
-            <button type="button" class="category-card" (click)="showCategory(category.$id)">
+          @for (category of catalog.categoryRows(); track category.id) {
+            <button type="button" class="category-card" (click)="showCategory(category.id)">
               <img [src]="catalog.imageUrl(category.image)" [alt]="category.name" />
-              <span class="category-card__details"><strong>{{ category.name }}</strong><small>{{ category.subtitle }}</small><b>{{ categoryCount(category.$id) }} منتج</b></span>
+              <span class="category-card__details"><strong>{{ category.name }}</strong><small>{{ category.subtitle }}</small><b>{{ categoryCount(category.id) }} منتج</b></span>
               <span class="category-card__arrow">←</span>
             </button>
+            <button type="button" class="text-button" (click)="editCategory(category)">تعديل التصنيف</button>
           }
         </div>
       </section>
@@ -88,7 +89,7 @@
           @if (discountTargetType() === 'product') { <label class="wide">بحث عن منتج<input type="search" [ngModel]="discountSearch()" (ngModelChange)="discountSearch.set($event)" name="discountSearch" placeholder="اكتب اسم المنتج أو التصنيف" /></label> }
           <fieldset class="target-picker wide"><legend>{{ discountTargetType() === 'category' ? 'اختر تصنيفاً أو أكثر' : 'اختر منتجاً أو أكثر' }}</legend>
             @if (discountTargetType() === 'category') {
-              @for (category of catalog.categoryRows(); track category.$id) { <label class="target-option"><input type="checkbox" [checked]="isDiscountTargetSelected(category.slug)" (change)="toggleDiscountTarget(category.slug, $any($event.target).checked)" /><span>{{ category.name }}</span><small>{{ category.subtitle }}</small></label> }
+              @for (category of catalog.categoryRows(); track category.id) { <label class="target-option"><input type="checkbox" [checked]="isDiscountTargetSelected(category.slug)" (change)="toggleDiscountTarget(category.slug, $any($event.target).checked)" /><span>{{ category.name }}</span><small>{{ category.subtitle }}</small></label> }
             } @else {
               @for (product of visibleProducts(); track product.id) { <label class="target-option"><input type="checkbox" [checked]="isDiscountTargetSelected(product.id)" (change)="toggleDiscountTarget(product.id, $any($event.target).checked)" /><img [src]="catalog.imageUrl(product.image)" [alt]="" /><span>{{ product.name }}</span><small>{{ product.categoryName }}</small></label> }
             }
@@ -114,15 +115,30 @@
         <header class="modal__header"><div><p class="eyebrow">{{ form().id ? 'تعديل منتج' : 'منتج جديد' }}</p><h2 id="product-modal-title">{{ form().id ? form().name : 'إضافة منتج إلى القائمة' }}</h2></div><button type="button" class="close-button" aria-label="إغلاق" (click)="closeProductModal()">×</button></header>
         <form class="product-form" (submit)="$event.preventDefault(); save()">
           <label>اسم المنتج<input [ngModel]="form().name" (ngModelChange)="update('name', $event)" name="name" required /></label>
-          <label>التصنيف<select [ngModel]="form().category_id" (ngModelChange)="update('category_id', $event)" name="category_id" required><option value="">اختر تصنيفاً</option>@for (category of catalog.categoryRows(); track category.$id) { <option [value]="category.$id">{{ category.name }}</option> }</select></label>
+          <label>التصنيف<select [ngModel]="form().category_id" (ngModelChange)="update('category_id', $event)" name="category_id" required><option value="">اختر تصنيفاً</option>@for (category of catalog.categoryRows(); track category.id) { <option [value]="category.id">{{ category.name }}</option> }</select></label>
           <label>السعر (ل.س)<input type="number" min="0" step="1" [ngModel]="form().price" (ngModelChange)="update('price', +$event)" name="price" required /></label>
           <label class="wide">رابط الصورة<input type="text" [ngModel]="form().image" (ngModelChange)="useImageUrl($event)" name="image" placeholder="https://... أو مسار صورة" required /></label>
-          <label class="wide">رفع صورة (JPG / PNG / WebP / AVIF، حتى 20 MB)<input type="file" accept="image/jpeg,image/png,image/webp,image/avif" (change)="upload($event)" /></label>
+          <label class="wide">رفع صورة (تحويل تلقائي إلى WebP/JPEG مضغوطة، أقل من 150KB)<input type="file" accept="image/*" (change)="upload($event)" /></label>
           @if (imagePreview()) { <div class="image-preview wide"><img [src]="imagePreview()" [alt]="form().name || 'معاينة صورة المنتج'" /><span>معاينة الصورة</span></div> }
           <label class="wide">الوصف<textarea rows="3" [ngModel]="form().description" (ngModelChange)="update('description', $event)" name="description"></textarea></label>
           <label class="wide">المكونات، افصل بينها بفاصلة<input [ngModel]="form().ingredients.join(', ')" (ngModelChange)="updateIngredients($event)" name="ingredients" /></label>
           <label class="check"><input type="checkbox" [ngModel]="form().featured" (ngModelChange)="update('featured', $event)" name="featured" /> منتج مميز</label>
           <div class="form-actions"><button class="button" type="submit" [disabled]="busy()">{{ busy() ? 'جارٍ الحفظ...' : 'حفظ المنتج' }}</button><button type="button" class="button button--quiet" (click)="closeProductModal()">إلغاء</button></div>
+        </form>
+      </section>
+    </div>
+  }
+
+  @if (categoryModalOpen()) {
+    <div class="modal-backdrop" (click)="categoryModalOpen.set(false)">
+      <section class="modal panel" role="dialog" aria-modal="true" aria-labelledby="category-modal-title" (click)="$event.stopPropagation()">
+        <header class="modal__header"><div><p class="eyebrow">{{ categoryEditingId() ? 'تعديل تصنيف' : 'تصنيف جديد' }}</p><h2 id="category-modal-title">{{ categoryEditingId() ? categoryForm().name : 'إضافة تصنيف' }}</h2></div><button type="button" class="close-button" aria-label="إغلاق" (click)="categoryModalOpen.set(false)">×</button></header>
+        <form class="product-form" (submit)="$event.preventDefault(); submitCategory()">
+          <label>اسم التصنيف<input [ngModel]="categoryForm().name" (ngModelChange)="updateCategory('name', $event)" name="categoryName" required /></label>
+          <label>العنوان بالإنجليزية<input [ngModel]="categoryForm().subtitle" (ngModelChange)="updateCategory('subtitle', $event)" name="categorySubtitle" required /></label>
+          <label class="wide">الوصف<textarea [ngModel]="categoryForm().description" (ngModelChange)="updateCategory('description', $event)" name="categoryDescription"></textarea></label>
+          <label class="wide">مسار الصورة<input [ngModel]="categoryForm().image" (ngModelChange)="updateCategory('image', $event)" name="categoryImage" placeholder="/assets/img/..." required /></label>
+          <div class="form-actions"><button class="button" type="submit" [disabled]="busy()">حفظ التصنيف</button><button type="button" class="button button--quiet" (click)="categoryModalOpen.set(false)">إلغاء</button></div>
         </form>
       </section>
     </div>
@@ -136,7 +152,7 @@
           @for (log of auditLogs(); track log.$id) {
             <article class="audit-entry">
               <span class="audit-entry__action" [class.audit-entry__action--create]="log.action === 'create'" [class.audit-entry__action--update]="log.action === 'update'" [class.audit-entry__action--delete]="log.action === 'delete'">{{ auditAction(log.action) }}</span>
-              <div class="audit-entry__content"><strong>{{ log.productName }}</strong><span>{{ log.categoryName }} · {{ log.details }}</span><small>{{ log.adminName }} · {{ log.createdAt | date:'medium' }}</small>@if (log.localOnly) { <small class="offline-note">نسخة احتياطية محلية (تعذر الاتصال بسجل Appwrite)</small> }</div>
+              <div class="audit-entry__content"><strong>{{ log.productName }}</strong><span>{{ log.categoryName }} · {{ log.details }}</span><small>{{ log.adminName }} · {{ log.createdAt | date:'medium' }}</small></div>
             </article>
           } @empty { <p class="notice">لا توجد تعديلات مسجلة بعد.</p> }
         </div>

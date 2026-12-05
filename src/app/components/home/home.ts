@@ -46,6 +46,8 @@ export class Home implements OnInit, OnDestroy {
     if (slug) void this.router.navigate(['/category', slug]);
   }
 
+  protected changeOrderType(type: OrderType): void { this.cart.setOrderType(type); }
+
   protected featuredDiscount(product: import('../../models/product.model').CatalogProduct): number { return this.catalog.productDiscount(product); }
   protected featuredPrice(product: import('../../models/product.model').CatalogProduct): number { return Math.round(product.price * (100 - this.featuredDiscount(product)) / 100); }
 

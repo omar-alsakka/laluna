@@ -65,6 +65,7 @@
       }
     </div>
   </section>
+  <div class="order-type-switch home-order-type-switch"><span>{{ languageService.isArabic() ? 'نوع الطلب' : 'Order type' }}</span><button type="button" [class.active]="cart.orderType() === 'dine-in'" (click)="changeOrderType('dine-in')">{{ languageService.isArabic() ? 'داخل الكافيه' : 'Dine-in' }}</button><button type="button" [class.active]="cart.orderType() === 'take-away'" (click)="changeOrderType('take-away')">{{ languageService.isArabic() ? 'طلب خارجي' : 'Take Away' }}</button></div>
   @if (catalog.pendingOrderChoice(); as slug) {
     <div class="order-modal-backdrop" role="presentation">
       <section class="order-modal" role="dialog" aria-modal="true" [attr.aria-label]="languageService.isArabic() ? 'اختر نوع الطلب' : 'Choose order type'">

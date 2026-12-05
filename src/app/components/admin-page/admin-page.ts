@@ -18,6 +18,9 @@ export class AdminPage {
   protected readonly imagePreview = signal('');
   protected readonly darkMode = signal(this.readDarkMode());
   protected readonly selectedCategoryId = signal('');
+  protected readonly categoryModalOpen = signal(false);
+  protected readonly categoryForm = signal({ name: '', subtitle: '', description: '', image: '' });
+  protected readonly categoryEditingId = signal<string | undefined>(undefined);
   protected readonly search = signal('');
   protected readonly productModalOpen = signal(false);
   protected readonly auditModalOpen = signal(false);
@@ -37,12 +40,12 @@ export class AdminPage {
   protected readonly filteredProducts = computed(() => {
     const term = this.search().trim().toLocaleLowerCase();
     return this.catalog.products().filter((product) => {
-      const matchesCategory = Boolean(term) || !this.selectedCategoryId() || this.catalog.categoryRows().find((category) => category.$id === this.selectedCategoryId())?.slug === product.categorySlug;
+      const matchesCategory = Boolean(term) || !this.selectedCategoryId() || this.catalog.categoryRows().find((category) => category.id === this.selectedCategoryId())?.slug === product.categorySlug;
       const matchesSearch = !term || [product.name, product.categoryName, product.description, ...product.ingredients].some((value) => value.toLocaleLowerCase().includes(term));
       return matchesCategory && matchesSearch;
     });
   });
-  protected readonly selectedCategory = computed(() => this.catalog.categoryRows().find((category) => category.$id === this.selectedCategoryId()));
+  protected readonly selectedCategory = computed(() => this.catalog.categoryRows().find((category) => category.id === this.selectedCategoryId()));
 
   constructor() {
     effect(() => {
@@ -50,7 +53,7 @@ export class AdminPage {
     });
     effect(() => {
       const session = this.catalog.session();
-      if (session) { void this.refresh(); this.catalog.startRealtime(); }
+      if (session && this.catalog.isAdmin()) { void this.refresh(); this.catalog.startRealtime(); }
       else { this.catalog.stopRealtime(); this.catalog.products.set([]); this.catalog.categoryRows.set([]); }
     });
   }
@@ -66,28 +69,32 @@ export class AdminPage {
 
   protected async login(email: string, password: string): Promise<void> {
     this.busy.set(true); this.message.set('');
-    try { await this.catalog.signIn(email, password); await this.refresh(); this.message.set('تم تسجيل الدخول.'); }
+    try { await this.catalog.signIn(email, password); if (!this.catalog.isAdmin()) { await this.catalog.signOut(); throw new Error('هذا البريد غير مصرح له بالدخول إلى لوحة الإدارة.'); } await this.refresh(); this.message.set('تم تسجيل الدخول.'); }
     catch (error) { this.message.set(this.errorText(error)); }
     finally { this.busy.set(false); }
   }
 
   protected edit(product: CatalogProduct): void {
     const category = this.catalog.categoryRows().find((item) => item.slug === product.categorySlug);
-    this.form.set({ id: product.id, category_id: category?.$id ?? '', name: product.name, price: product.price, image: product.image,
+    this.form.set({ id: product.id, category_id: category?.id ?? '', name: product.name, price: product.price, image: product.image,
       description: product.description, ingredients: [...product.ingredients], featured: Boolean(product.featured) });
     this.imagePreview.set(product.image);
     this.productModalOpen.set(true);
   }
 
   protected addProduct(): void { this.resetForm(); this.productModalOpen.set(true); }
+  protected addCategory(): void { this.categoryEditingId.set(undefined); this.categoryForm.set({ name: '', subtitle: '', description: '', image: '' }); this.categoryModalOpen.set(true); }
+  protected editCategory(category: import('../../services/catalog.service').CatalogCategory): void { this.categoryEditingId.set(category.id); this.categoryForm.set({ name: category.name, subtitle: category.subtitle, description: category.description, image: category.image }); this.categoryModalOpen.set(true); }
+  protected updateCategory<K extends keyof ReturnType<typeof this.categoryForm>>(key: K, value: ReturnType<typeof this.categoryForm>[K]): void { this.categoryForm.update((form) => ({ ...form, [key]: value })); }
+  protected async submitCategory(): Promise<void> { await this.saveCategory(this.categoryForm().name, this.categoryForm().subtitle, this.categoryForm().description, this.categoryForm().image, this.categoryEditingId()); if (!this.message().includes('أدخل')) this.categoryModalOpen.set(false); }
   protected closeProductModal(): void { this.productModalOpen.set(false); this.resetForm(); }
-  protected categoryCount(categoryId: string): number { return this.catalog.products().filter((product) => product.categorySlug === this.catalog.categoryRows().find((row) => row.$id === categoryId)?.slug).length; }
+  protected categoryCount(categoryId: string): number { return this.catalog.products().filter((product) => product.categorySlug === this.catalog.categoryRows().find((row) => row.id === categoryId)?.slug).length; }
   protected showCategory(categoryId: string): void { this.selectedCategoryId.set(categoryId); this.search.set(''); }
   protected showAllProducts(): void { this.selectedCategoryId.set(''); }
 
   protected async openAudit(): Promise<void> {
-    this.auditLogs.set(await this.catalog.loadAuditLogs());
-    this.auditModalOpen.set(true);
+    try { this.auditLogs.set(await this.catalog.loadAuditLogs()); this.auditModalOpen.set(true); }
+    catch (error) { this.message.set(this.errorText(error)); }
   }
 
   protected async setTab(tab: 'catalog' | 'discounts'): Promise<void> {
@@ -103,9 +110,17 @@ export class AdminPage {
     this.editingDiscount.set(null);
   }
 
+  protected async saveCategory(name: string, subtitle: string, description: string, image: string, id?: string): Promise<void> {
+    if (!name.trim() || !subtitle.trim() || !image.trim()) { this.message.set('أدخل اسم التصنيف والعنوان والصورة.'); return; }
+    this.busy.set(true);
+    try { await this.catalog.saveCategory({ id, name: name.trim(), subtitle: subtitle.trim(), description, image }); await this.refresh(); this.message.set('تم حفظ التصنيف وتسجيل الحركة.'); }
+    catch (error) { this.message.set(this.errorText(error)); }
+    finally { this.busy.set(false); }
+  }
+
   protected showDiscountForm(): void { this.clearDiscountEdit(); }
 
-  protected async reloadAudit(): Promise<void> { this.auditLogs.set(await this.catalog.loadAuditLogs()); }
+  protected async reloadAudit(): Promise<void> { try { this.auditLogs.set(await this.catalog.loadAuditLogs()); } catch (error) { this.message.set(this.errorText(error)); } }
 
   protected toggleDiscountTarget(id: string, checked: boolean): void {
     this.discountTargetIds.update((ids) => checked ? [...new Set([...ids, id])] : ids.filter((item) => item !== id));
@@ -190,7 +205,7 @@ export class AdminPage {
     const input = event.target as HTMLInputElement;
     const file = input.files?.[0];
     if (!file) return;
-    if (!['image/jpeg', 'image/png', 'image/webp', 'image/avif'].includes(file.type)) { this.message.set('اختر صورة JPG أو PNG أو WebP أو AVIF.'); input.value = ''; return; }
+    if (!file.type.startsWith('image/')) { this.message.set('اختر ملف صورة صالحاً.'); input.value = ''; return; }
     if (file.size > 20 * 1024 * 1024) { this.message.set('حجم الصورة يجب ألا يتجاوز 20 ميغابايت.'); input.value = ''; return; }
     const previewUrl = URL.createObjectURL(file);
     const previousPreview = this.imagePreview();
@@ -198,11 +213,11 @@ export class AdminPage {
     this.imagePreview.set(previewUrl);
     this.busy.set(true); this.message.set('');
     try {
-      const publicUrl = await this.catalog.uploadImage(file);
-      this.update('image', publicUrl);
+      const dataUrl = await this.catalog.uploadImage(file);
+      this.update('image', dataUrl);
       URL.revokeObjectURL(previewUrl);
-      this.imagePreview.set(publicUrl);
-      this.message.set('تم رفع الصورة وأصبحت متاحة بالرابط العام.');
+      this.imagePreview.set(dataUrl);
+      this.message.set('تم ضغط الصورة وتجهيزها للحفظ مع المنتج.');
     }
     catch (error) { this.message.set(this.errorText(error)); }
     finally { this.busy.set(false); input.value = ''; }
@@ -229,7 +244,7 @@ export class AdminPage {
   }
 
   protected useImageUrl(value: string): void { this.update('image', value); }
-  protected auditAction(action: AuditLog['action']): string { return action === 'create' ? 'إضافة' : action === 'update' ? 'تعديل' : 'حذف'; }
+  protected auditAction(action: AuditLog['action']): string { return action === 'create' ? 'إضافة' : action === 'update' ? 'تعديل' : action === 'discount' ? 'خصم' : 'حذف'; }
 
   private async refresh(): Promise<void> {
     try { await this.catalog.loadAdminData(); await this.catalog.loadAuditLogs(); }
