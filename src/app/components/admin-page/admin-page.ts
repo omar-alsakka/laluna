@@ -27,7 +27,7 @@ export class AdminPage {
   protected readonly productModalOpen = signal(false);
   protected readonly auditModalOpen = signal(false);
   protected readonly auditLogs = signal<AuditLog[]>([]);
-  protected readonly activeTab = signal<'catalog' | 'discounts'>('catalog');
+  protected readonly activeTab = signal<'catalog' | 'discounts' | 'reorder'>('catalog');
   protected readonly discountTargetType = signal<'category' | 'product'>('category');
   protected readonly discountTargetIds = signal<string[]>([]);
   protected readonly discountPercentage = signal(0);
@@ -49,6 +49,9 @@ export class AdminPage {
     });
   });
   protected readonly selectedCategory = computed(() => this.catalog.categoryRows().find((category) => category.id === this.selectedCategoryId()));
+  protected readonly reorderCategoryId = signal('');
+  protected readonly reorderCategories = computed(() => this.catalog.categoryRows());
+  protected readonly reorderProducts = computed(() => this.catalog.productsForCategory(this.reorderCategoryId()));
 
   constructor() {
     effect(() => {
@@ -58,6 +61,10 @@ export class AdminPage {
       const session = this.catalog.session();
       if (session && this.catalog.isAdmin()) { void this.refresh(); this.catalog.startRealtime(); }
       else { this.catalog.stopRealtime(); this.catalog.products.set([]); this.catalog.categoryRows.set([]); }
+    });
+    effect(() => {
+      const categories = this.catalog.categoryRows();
+      if (!this.reorderCategoryId() && categories.length) this.reorderCategoryId.set(categories[0].slug);
     });
   }
 
@@ -116,10 +123,32 @@ export class AdminPage {
     catch (error) { this.message.set(this.errorText(error)); }
   }
 
-  protected async setTab(tab: 'catalog' | 'discounts'): Promise<void> {
+  protected async setTab(tab: 'catalog' | 'discounts' | 'reorder'): Promise<void> {
     this.activeTab.set(tab);
     if (tab === 'discounts') await this.catalog.loadDiscounts();
     if (tab === 'catalog') { this.selectedCategoryId.set(''); this.search.set(''); this.clearDiscountEdit(); }
+  }
+
+  protected async moveCategory(index: number, direction: -1 | 1): Promise<void> {
+    const categories = [...this.reorderCategories()];
+    const target = index + direction;
+    if (target < 0 || target >= categories.length) return;
+    [categories[index], categories[target]] = [categories[target], categories[index]];
+    this.busy.set(true); this.message.set('');
+    try { await this.catalog.reorderCategories(categories.map((category) => category.id)); this.message.set('تم حفظ ترتيب التصنيفات.'); }
+    catch (error) { this.message.set(this.errorText(error)); }
+    finally { this.busy.set(false); }
+  }
+
+  protected async moveProduct(index: number, direction: -1 | 1): Promise<void> {
+    const products = [...this.reorderProducts()];
+    const target = index + direction;
+    if (target < 0 || target >= products.length) return;
+    [products[index], products[target]] = [products[target], products[index]];
+    this.busy.set(true); this.message.set('');
+    try { await this.catalog.reorderProducts(products.map((product) => product.id)); this.message.set('تم حفظ ترتيب المنتجات.'); }
+    catch (error) { this.message.set(this.errorText(error)); }
+    finally { this.busy.set(false); }
   }
 
   protected async previewPriceImport(event: Event): Promise<void> {

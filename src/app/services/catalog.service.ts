@@ -102,7 +102,8 @@ export class CatalogService {
     if (!category) throw new Error('التصنيف المختار غير موجود.');
     const payload = { name: input.name, price: input.price, image: this.imageUrl(input.image), description: input.description,
       ingredients: input.ingredients, featured: input.featured, categoryId: category.id, categorySlug: category.slug,
-      categoryName: category.name, categorySubtitle: category.subtitle, categoryDescription: category.description, categoryImage: category.image };
+      categoryName: category.name, categorySubtitle: category.subtitle, categoryDescription: category.description, categoryImage: category.image,
+      sortOrder: input.id ? this.products().find((product) => product.id === input.id)?.sortOrder ?? this.productsForCategory(category.slug).length : this.productsForCategory(category.slug).length };
     const productId = input.id;
     if (productId) await setDoc(doc(db, 'products', productId), payload, { merge: true });
     else await addDoc(collection(db, 'products'), payload);
@@ -137,6 +138,31 @@ export class CatalogService {
     await setDoc(doc(db, 'categories', categoryId), payload, { merge: true });
     await this.audit(input.id ? 'update' : 'create', input.name, input.name, 'تعديل بيانات التصنيف');
     await this.reloadCatalog();
+  }
+
+  async reorderCategories(categoryIds: string[]): Promise<void> {
+    const db = this.requireAdminDb();
+    const batch = writeBatch(db);
+    categoryIds.forEach((id, sortOrder) => batch.update(doc(db, 'categories', id), { sortOrder }));
+    await batch.commit();
+    await this.reloadCatalog();
+  }
+
+  async reorderProducts(productIds: string[]): Promise<void> {
+    const db = this.requireAdminDb();
+    for (let offset = 0; offset < productIds.length; offset += 400) {
+      const batch = writeBatch(db);
+      productIds.slice(offset, offset + 400).forEach((id, index) => {
+        batch.update(doc(db, 'products', id), { sortOrder: offset + index });
+      });
+      await batch.commit();
+    }
+    await this.reloadCatalog();
+  }
+
+  productsForCategory(categorySlug: string): CatalogProduct[] {
+    return this.products().filter((product) => product.categorySlug === categorySlug)
+      .sort((a, b) => (a.sortOrder ?? a.legacyId ?? Number.MAX_SAFE_INTEGER) - (b.sortOrder ?? b.legacyId ?? Number.MAX_SAFE_INTEGER));
   }
 
   async deleteProduct(id: string): Promise<void> {
@@ -223,7 +249,7 @@ export class CatalogService {
     const categoryName = String(data['categoryName'] ?? data['category_name'] ?? '');
     const category = this.categories().find((item) => item.id === categoryId || item.slug === categoryId || item.name.trim().toLocaleLowerCase() === categoryName.trim().toLocaleLowerCase());
     const categorySlug = String(data['categorySlug'] ?? data['category_slug'] ?? category?.slug ?? categoryId);
-    return { id, legacyId: typeof data['legacyId'] === 'number' ? data['legacyId'] : undefined, name: String(data['name'] ?? ''), price: Number(data['price'] ?? 0), image: this.imageUrl(String(data['image'] ?? '')), description: String(data['description'] ?? ''), ingredients: Array.isArray(data['ingredients']) ? data['ingredients'] as string[] : [], featured: Boolean(data['featured']), categoryId: categoryId || category?.id, categorySlug, categoryName: categoryName || category?.name || '', categorySubtitle: String(data['categorySubtitle'] ?? data['category_subtitle'] ?? category?.subtitle ?? ''), categoryDescription: String(data['categoryDescription'] ?? data['category_description'] ?? category?.description ?? ''), categoryImage: this.imageUrl(String(data['categoryImage'] ?? data['category_image'] ?? category?.image ?? '')) };
+    return { id, legacyId: typeof data['legacyId'] === 'number' ? data['legacyId'] : undefined, sortOrder: typeof data['sortOrder'] === 'number' ? data['sortOrder'] : undefined, name: String(data['name'] ?? ''), price: Number(data['price'] ?? 0), image: this.imageUrl(String(data['image'] ?? '')), description: String(data['description'] ?? ''), ingredients: Array.isArray(data['ingredients']) ? data['ingredients'] as string[] : [], featured: Boolean(data['featured']), categoryId: categoryId || category?.id, categorySlug, categoryName: categoryName || category?.name || '', categorySubtitle: String(data['categorySubtitle'] ?? data['category_subtitle'] ?? category?.subtitle ?? ''), categoryDescription: String(data['categoryDescription'] ?? data['category_description'] ?? category?.description ?? ''), categoryImage: this.imageUrl(String(data['categoryImage'] ?? data['category_image'] ?? category?.image ?? '')) };
   }
   private setStaticCatalog(): void {
     const categories = seedCategories.map((category, index) => ({ ...category, id: category.slug, $id: category.slug, sortOrder: index }));

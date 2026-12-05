@@ -1,6 +1,7 @@
 export interface Product {
   id: string;
   legacyId?: number;
+  sortOrder?: number;
   name: string;
   image: string;
   price: number;

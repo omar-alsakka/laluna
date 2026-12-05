@@ -42,7 +42,7 @@ export class CategoryPage implements OnInit, OnDestroy {
     const category = this.category();
     if (!category) return [];
     const normalize = (value: string | undefined) => value?.trim().toLocaleLowerCase() ?? '';
-    return this.catalog.products().filter((product) =>
+    return this.catalog.productsForCategory(category.slug).filter((product) =>
       normalize(product.categorySlug) === normalize(category.slug)
       || normalize(product.categoryId) === normalize(category.id)
       || normalize(product.categoryId) === normalize(category.slug)

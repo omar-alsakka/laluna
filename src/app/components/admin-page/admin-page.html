@@ -8,6 +8,7 @@
           <span>{{ darkMode() ? 'الوضع الفاتح' : 'الوضع الداكن' }}</span>
         </button>
         <button type="button" class="button button--quiet" (click)="activeTab.set('discounts')">الخصومات</button>
+        <button type="button" class="button button--quiet" (click)="setTab('reorder')">إعادة ترتيب المنيو</button>
         <button type="button" class="button button--quiet" (click)="openAudit()">سجل التعديلات</button>
         <button type="button" class="button button--quiet" (click)="logout()">تسجيل الخروج</button>
       </div>
@@ -28,6 +29,7 @@
       <nav class="admin-tabs" aria-label="إدارة الكتالوج">
       <button type="button" [class.active]="activeTab() === 'catalog'" (click)="setTab('catalog')">المنتجات والتصنيفات</button>
       <button type="button" [class.active]="activeTab() === 'discounts'" (click)="setTab('discounts')">الخصومات</button>
+      <button type="button" [class.active]="activeTab() === 'reorder'" (click)="setTab('reorder')">إعادة الترتيب</button>
       </nav>
 
     @if (activeTab() === 'catalog') {
@@ -107,6 +109,27 @@
         </div>
       </section>
     }
+    } @else if (activeTab() === 'reorder') {
+      <section class="catalog-section reorder-section">
+        <div class="section-title"><div><p class="eyebrow">ترتيب ظهور الأصناف والمنتجات</p><h2>إعادة ترتيب المنيو</h2></div></div>
+        <section class="panel reorder-panel">
+          <div class="section-title"><div><p class="eyebrow">01</p><h2>ترتيب التصنيفات</h2></div><span class="muted">يظهر أولاً في واجهة المنيو</span></div>
+          <ol class="reorder-list">
+            @for (category of reorderCategories(); track category.id; let index = $index) {
+              <li class="reorder-row"><span class="reorder-index">{{ (index + 1).toString().padStart(2, '0') }}</span><img [src]="catalog.imageUrl(category.image)" [alt]="''" /><span class="reorder-name">{{ category.name }}<small>{{ category.subtitle }}</small></span><span class="reorder-controls"><button type="button" [disabled]="busy() || index === 0" (click)="moveCategory(index, -1)" [attr.aria-label]="'تحريك ' + category.name + ' للأعلى'">↑</button><button type="button" [disabled]="busy() || index === reorderCategories().length - 1" (click)="moveCategory(index, 1)" [attr.aria-label]="'تحريك ' + category.name + ' للأسفل'">↓</button></span></li>
+            }
+          </ol>
+        </section>
+        <section class="panel reorder-panel">
+          <div class="section-title reorder-products-heading"><div><p class="eyebrow">02</p><h2>ترتيب المنتجات</h2></div><label>اختاري التصنيف<select [value]="reorderCategoryId()" (change)="reorderCategoryId.set($any($event.target).value)">@for (category of reorderCategories(); track category.id) { <option [value]="category.slug">{{ category.name }}</option> }</select></label></div>
+          <ol class="reorder-list">
+            @for (product of reorderProducts(); track product.id; let index = $index) {
+              <li class="reorder-row"><span class="reorder-index">{{ (index + 1).toString().padStart(2, '0') }}</span><img [src]="catalog.imageUrl(product.image)" [alt]="''" /><span class="reorder-name">{{ product.name }}<small>{{ product.price.toLocaleString('en-US') }} ل.س</small></span><span class="reorder-controls"><button type="button" [disabled]="busy() || index === 0" (click)="moveProduct(index, -1)" [attr.aria-label]="'تحريك ' + product.name + ' للأعلى'">↑</button><button type="button" [disabled]="busy() || index === reorderProducts().length - 1" (click)="moveProduct(index, 1)" [attr.aria-label]="'تحريك ' + product.name + ' للأسفل'">↓</button></span></li>
+            }
+            @empty { <li class="notice">لا توجد منتجات في هذا التصنيف.</li> }
+          </ol>
+        </section>
+      </section>
     } @else if (activeTab() === 'discounts') {
       <section class="panel discount-manager">
         <div class="section-title"><div><p class="eyebrow">طلب خارجي · Take Away</p><h2>إدارة الخصومات</h2></div><button type="button" class="button" (click)="showDiscountForm()">＋ خصم جديد</button></div>
