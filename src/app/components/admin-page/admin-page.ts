@@ -253,7 +253,7 @@ export class AdminPage {
     const files = Array.from(input.files ?? []);
     if (!files.length) return;
     this.bulkImagePanelOpen.set(true);
-    this.clearBulkImagePreview();
+    this.clearBulkImageRowsOnly();
     if (files.length > 50) { this.message.set('يمكن معاينة 50 صورة كحد أقصى في الدفعة الواحدة.'); input.value = ''; return; }
     const invalid = files.find((file) => !file.type.startsWith('image/') || file.size > 20 * 1024 * 1024);
     if (invalid) { this.message.set(`الملف «${invalid.name}» ليس صورة صالحة أو يتجاوز 20 ميغابايت.`); input.value = ''; return; }
@@ -311,6 +311,13 @@ export class AdminPage {
         ? { ...row, productId, matchType: productId ? 'manual' : 'unmatched' }
         : row);
     });
+  }
+
+  protected removeBulkImage(rowId: string): void {
+    const row = this.bulkImageRows().find((item) => item.id === rowId);
+    if (!row) return;
+    this.releaseBulkImageRow(row);
+    this.bulkImageRows.update((rows) => rows.filter((item) => item.id !== rowId));
   }
 
   protected bulkImageMatchStatus(row: BulkImageRow): string {

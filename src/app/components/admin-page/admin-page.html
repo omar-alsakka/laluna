@@ -35,7 +35,7 @@
     @if (activeTab() === 'catalog') {
     <section class="toolbar">
       <label class="search"><span>بحث في جميع المنتجات</span><input type="search" [ngModel]="search()" (ngModelChange)="search.set($event)" name="catalogSearch" placeholder="اسم المنتج أو التصنيف أو المكونات..." /></label>
-      <div class="toolbar-actions"><label class="button button--quiet import-button">رفع ملف منتجات Excel<input type="file" accept=".xlsx" (change)="previewPriceImport($event)" [disabled]="busy()" /></label><label class="button button--quiet import-button">اختيار الصور<input type="file" accept="image/*" multiple (change)="previewBulkImages($event)" [disabled]="busy()" /></label><button type="button" class="button button--quiet" [attr.aria-expanded]="bulkImagePanelOpen()" aria-controls="bulk-image-panel" (click)="bulkImagePanelOpen.update(open => !open)">ربط صور المنتجات</button><button type="button" class="button button--quiet" (click)="addCategory()">＋ إضافة تصنيف</button><button type="button" class="button" (click)="addProduct()">＋ إضافة منتج جديد</button></div>
+      <div class="toolbar-actions"><label class="button button--quiet import-button">رفع ملف منتجات Excel<input type="file" accept=".xlsx" (change)="previewPriceImport($event)" [disabled]="busy()" /></label><button type="button" class="button button--quiet" [attr.aria-expanded]="bulkImagePanelOpen()" aria-controls="bulk-image-panel" (click)="bulkImagePanelOpen.update(open => !open)">ربط صور المنتجات</button><button type="button" class="button button--quiet" (click)="addCategory()">＋ إضافة تصنيف</button><button type="button" class="button" (click)="addProduct()">＋ إضافة منتج جديد</button></div>
     </section>
 
     @if (bulkImagePanelOpen()) {
@@ -46,12 +46,13 @@
       </div>
       <div class="bulk-image-toolbar">
         <p class="notice">تُجرى المطابقة باسم الملف أو معرّف المنتج. الصور غير المطابقة أو ذات النتائج الملتبسة تتطلب اختيار المنتج يدوياً. الحد الأعلى 50 صورة في الدفعة.</p>
+        <label class="button button--quiet import-button bulk-image-picker">اختيار الصور<input type="file" accept="image/*" multiple (change)="previewBulkImages($event)" [disabled]="busy()" /></label>
       </div>
       @if (bulkImageRows().length) {
         <div class="bulk-image-summary">معاينة {{ bulkImageRows().length }} صورة · مطابقة {{ bulkImageChanges().length }} · تحتاج اختياراً {{ bulkImageUnmatched() }}</div>
         <div class="bulk-image-table-wrap">
           <table class="bulk-image-table">
-            <thead><tr><th>معاينة</th><th>اسم الصورة</th><th>المنتج المطابق</th><th>حالة التطابق</th></tr></thead>
+            <thead><tr><th>معاينة</th><th>اسم الصورة</th><th>المنتج المطابق</th><th>حالة التطابق</th><th>إجراء</th></tr></thead>
             <tbody>
               @for (row of bulkImageRows(); track row.id) {
                 <tr>
@@ -73,6 +74,7 @@
                     </select>
                   </td>
                   <td><span class="bulk-image-status" [class.bulk-image-status--matched]="row.productId" [class.bulk-image-status--unmatched]="!row.productId">{{ bulkImageMatchStatus(row) }}</span></td>
+                  <td><button type="button" class="button button--quiet bulk-image-remove" [disabled]="busy()" [attr.aria-label]="'إزالة الصورة ' + row.fileName" (click)="removeBulkImage(row.id)">إزالة</button></td>
                 </tr>
               }
             </tbody>
