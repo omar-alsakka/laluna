@@ -35,8 +35,56 @@
     @if (activeTab() === 'catalog') {
     <section class="toolbar">
       <label class="search"><span>بحث في جميع المنتجات</span><input type="search" [ngModel]="search()" (ngModelChange)="search.set($event)" name="catalogSearch" placeholder="اسم المنتج أو التصنيف أو المكونات..." /></label>
-      <div class="toolbar-actions"><label class="button button--quiet import-button">رفع ملف منتجات Excel<input type="file" accept=".xlsx" (change)="previewPriceImport($event)" [disabled]="busy()" /></label><button type="button" class="button button--quiet" (click)="addCategory()">＋ إضافة تصنيف</button><button type="button" class="button" (click)="addProduct()">＋ إضافة منتج جديد</button></div>
+      <div class="toolbar-actions"><label class="button button--quiet import-button">رفع ملف منتجات Excel<input type="file" accept=".xlsx" (change)="previewPriceImport($event)" [disabled]="busy()" /></label><label class="button button--quiet import-button">اختيار الصور<input type="file" accept="image/*" multiple (change)="previewBulkImages($event)" [disabled]="busy()" /></label><button type="button" class="button button--quiet" [attr.aria-expanded]="bulkImagePanelOpen()" aria-controls="bulk-image-panel" (click)="bulkImagePanelOpen.update(open => !open)">ربط صور المنتجات</button><button type="button" class="button button--quiet" (click)="addCategory()">＋ إضافة تصنيف</button><button type="button" class="button" (click)="addProduct()">＋ إضافة منتج جديد</button></div>
     </section>
+
+    @if (bulkImagePanelOpen()) {
+    <section class="panel bulk-image-panel" id="bulk-image-panel">
+      <div class="section-title">
+        <div><p class="eyebrow">تحديث جماعي</p><h2>رفع وربط صور المنتجات</h2></div>
+        <span class="muted">تُحوّل الصور إلى WebP قبل المعاينة</span>
+      </div>
+      <div class="bulk-image-toolbar">
+        <p class="notice">تُجرى المطابقة باسم الملف أو معرّف المنتج. الصور غير المطابقة أو ذات النتائج الملتبسة تتطلب اختيار المنتج يدوياً. الحد الأعلى 50 صورة في الدفعة.</p>
+      </div>
+      @if (bulkImageRows().length) {
+        <div class="bulk-image-summary">معاينة {{ bulkImageRows().length }} صورة · مطابقة {{ bulkImageChanges().length }} · تحتاج اختياراً {{ bulkImageUnmatched() }}</div>
+        <div class="bulk-image-table-wrap">
+          <table class="bulk-image-table">
+            <thead><tr><th>معاينة</th><th>اسم الصورة</th><th>المنتج المطابق</th><th>حالة التطابق</th></tr></thead>
+            <tbody>
+              @for (row of bulkImageRows(); track row.id) {
+                <tr>
+                  <td><img class="bulk-image-thumb" [src]="row.previewUrl" [alt]="row.fileName" /></td>
+                  <td><span class="bulk-image-filename">{{ row.fileName }}</span><small>WebP · {{ (row.webpDataUrl.length * 0.75 / 1024).toFixed(0) }} KB تقريباً</small></td>
+                  <td>
+                    <select [value]="row.productId" (change)="setBulkImageMatch(row.id, $any($event.target).value)" [attr.aria-label]="'اختيار المنتج للصورة ' + row.fileName">
+                      <option value="">اختاري المنتج...</option>
+                      @if (row.suggestions.length) {
+                        <optgroup label="اقتراحات قريبة، اختاري لتأكيد أحدها">
+                          @for (candidate of row.suggestions; track candidate.productId) {
+                            @if (catalog.products().find(p => p.id === candidate.productId); as suggested) { <option [value]="suggested.id">{{ suggested.name }} · {{ (candidate.score * 100).toFixed(0) }}٪ تشابه</option> }
+                          }
+                        </optgroup>
+                      }
+                      <optgroup label="كل المنتجات">
+                        @for (product of catalog.products(); track product.id) { <option [value]="product.id">{{ product.name }} · {{ product.id }}</option> }
+                      </optgroup>
+                    </select>
+                  </td>
+                  <td><span class="bulk-image-status" [class.bulk-image-status--matched]="row.productId" [class.bulk-image-status--unmatched]="!row.productId">{{ bulkImageMatchStatus(row) }}</span></td>
+                </tr>
+              }
+            </tbody>
+          </table>
+        </div>
+        <div class="form-actions bulk-image-actions">
+          <button type="button" class="button" [disabled]="busy() || !bulkImageChanges().length" (click)="applyBulkImages()">{{ bulkImageSaving() ? 'جارٍ حفظ الصور...' : 'تطبيق الصور المطابقة وحفظ التعديلات (' + bulkImageChanges().length + ')' }}</button>
+          <button type="button" class="button button--quiet" [disabled]="busy()" (click)="clearBulkImagePreview()">إلغاء المعاينة</button>
+        </div>
+      }
+    </section>
+    }
 
     @if (priceImportRows().length) {
       <section class="panel">

@@ -4,6 +4,16 @@ import { FormsModule } from '@angular/forms';
 import { CatalogProduct } from '../../models/product.model';
 import { AuditLog, CatalogDiscount, CatalogService, ProductInput } from '../../services/catalog.service';
 
+interface BulkImageRow {
+  id: string;
+  fileName: string;
+  previewUrl: string;
+  webpDataUrl: string;
+  productId: string;
+  matchType: 'automatic' | 'manual' | 'unmatched';
+  suggestions: Array<{ productId: string; score: number }>;
+}
+
 @Component({
   selector: 'app-admin-page',
   imports: [FormsModule, DatePipe],
@@ -16,6 +26,13 @@ export class AdminPage {
   protected readonly message = signal('');
   protected readonly form = signal<ProductInput>(this.emptyForm());
   protected readonly imagePreview = signal('');
+  protected readonly bulkImageRows = signal<BulkImageRow[]>([]);
+  protected readonly bulkImagePanelOpen = signal(false);
+  protected readonly bulkImagePreviewing = signal(false);
+  protected readonly bulkImageSaving = signal(false);
+  protected readonly bulkImageSavingCount = signal(0);
+  protected readonly bulkImageChanges = computed(() => this.bulkImageRows().filter((row) => row.productId));
+  protected readonly bulkImageUnmatched = computed(() => this.bulkImageRows().filter((row) => !row.productId).length);
   protected readonly darkMode = signal(this.readDarkMode());
   protected readonly selectedCategoryId = signal('');
   protected readonly categoryModalOpen = signal(false);
@@ -230,6 +247,175 @@ export class AdminPage {
     return this.priceImportRows().filter((row) => row.action === 'create' || row.action === 'update').length;
   }
   protected importCategoryName(id: string): string { return this.catalog.categoryRows().find((category) => category.id === id)?.name ?? id; }
+
+  protected async previewBulkImages(event: Event): Promise<void> {
+    const input = event.target as HTMLInputElement;
+    const files = Array.from(input.files ?? []);
+    if (!files.length) return;
+    this.bulkImagePanelOpen.set(true);
+    this.clearBulkImagePreview();
+    if (files.length > 50) { this.message.set('يمكن معاينة 50 صورة كحد أقصى في الدفعة الواحدة.'); input.value = ''; return; }
+    const invalid = files.find((file) => !file.type.startsWith('image/') || file.size > 20 * 1024 * 1024);
+    if (invalid) { this.message.set(`الملف «${invalid.name}» ليس صورة صالحة أو يتجاوز 20 ميغابايت.`); input.value = ''; return; }
+
+    this.bulkImagePreviewing.set(true);
+    this.busy.set(true);
+    this.message.set('جارٍ ضغط الصور ومطابقة أسمائها مع المنتجات...');
+    const rows: BulkImageRow[] = [];
+    try {
+      for (const [index, file] of files.entries()) {
+        const webpDataUrl = await this.catalog.uploadImageAsWebp(file);
+        const stem = file.name.replace(/\.[^.]+$/, '');
+        const normalizedStem = this.normalizeImageMatch(stem);
+        const matches = this.catalog.products().filter((product) =>
+          this.normalizeImageMatch(product.id) === normalizedStem
+          || this.normalizeImageMatch(product.name) === normalizedStem
+        );
+        const match = matches.length === 1 ? matches[0] : undefined;
+        const suggestions = match ? [] : this.catalog.products()
+          .map((product) => ({ productId: product.id, score: this.imageMatchScore(normalizedStem, this.normalizeImageMatch(product.name), this.normalizeImageMatch(product.id)) }))
+          .filter((candidate) => candidate.score >= 0.3)
+          .sort((a, b) => b.score - a.score)
+          .slice(0, 5);
+        rows.push({
+          id: `${Date.now()}-${index}-${file.name}`,
+          fileName: file.name,
+          previewUrl: webpDataUrl,
+          webpDataUrl,
+          productId: match?.id ?? '',
+          matchType: match ? 'automatic' : 'unmatched',
+          suggestions
+        });
+      }
+      this.bulkImageRows.set(rows);
+      const matched = rows.filter((row) => row.productId).length;
+      this.message.set(`اكتملت المعاينة: ${matched} صورة مطابقة تلقائياً، و${rows.length - matched} تحتاج اختيار المنتج يدوياً.`);
+    } catch (error) {
+      this.message.set(this.errorText(error));
+      for (const row of rows) this.releaseBulkImageRow(row);
+    } finally {
+      this.bulkImagePreviewing.set(false);
+      this.busy.set(false);
+      input.value = '';
+    }
+  }
+
+  protected setBulkImageMatch(rowId: string, productId: string): void {
+    this.bulkImageRows.update((rows) => {
+      if (productId && rows.some((row) => row.id !== rowId && row.productId === productId)) {
+        this.message.set('هذا المنتج مرتبط بصورة أخرى في المعاينة. أزيلي التطابق السابق أولاً.');
+        return rows;
+      }
+      this.message.set('');
+      return rows.map((row) => row.id === rowId
+        ? { ...row, productId, matchType: productId ? 'manual' : 'unmatched' }
+        : row);
+    });
+  }
+
+  protected bulkImageMatchStatus(row: BulkImageRow): string {
+    if (!row.productId) return row.suggestions.length
+      ? `اقتراحات قريبة (${row.suggestions.length}) · اختاري لتأكيد الربط`
+      : 'غير مطابق · اختاري المنتج يدوياً';
+    const product = this.catalog.products().find((item) => item.id === row.productId);
+    return `${row.matchType === 'automatic' ? 'مطابقة تلقائية' : 'اختيار يدوي'}: ${product?.name ?? 'منتج غير موجود'}`;
+  }
+
+  protected clearBulkImagePreview(): void {
+    for (const row of this.bulkImageRows()) this.releaseBulkImageRow(row);
+    this.bulkImageRows.set([]);
+    this.bulkImagePanelOpen.set(false);
+    this.message.set('');
+  }
+
+  protected async applyBulkImages(): Promise<void> {
+    const rows = this.bulkImageRows();
+    if (!rows.length) return;
+    const selected = rows.filter((row) => row.productId);
+    if (!selected.length) { this.message.set('اختاري منتجاً واحداً على الأقل قبل الحفظ.'); return; }
+    if (new Set(selected.map((row) => row.productId)).size !== selected.length) {
+      this.message.set('لا يمكن ربط أكثر من صورة بالمنتج نفسه. غيّري الاختيارات المكررة أولاً.');
+      return;
+    }
+    const missingProducts = selected.filter((row) => !this.catalog.products().some((product) => product.id === row.productId));
+    if (missingProducts.length) { this.message.set('تغير الكتالوج أثناء المعاينة. حدّثي الصفحة وأعيدي اختيار المنتجات.'); return; }
+    if (!window.confirm(`سيتم تحديث صور ${selected.length} منتجاً، وتسجيل كل تحديث في سجل التدقيق. متابعة؟`)) return;
+
+    this.bulkImageSaving.set(true);
+    this.busy.set(true);
+    this.bulkImageSavingCount.set(0);
+    this.message.set('جارٍ حفظ الصور وتسجيل التعديلات...');
+    try {
+      await this.catalog.updateProductImages(selected.map((row) => ({
+        productId: row.productId,
+        image: row.webpDataUrl,
+        fileName: row.fileName
+      })), (completed) => this.bulkImageSavingCount.set(completed));
+      this.bulkImageSavingCount.set(selected.length);
+      this.message.set(`تم تحديث صور ${selected.length} منتجاً بنجاح: ${selected.map((row) => row.fileName).join('، ')}`);
+      this.clearBulkImageRowsOnly();
+    } catch (error) {
+      const completed = this.bulkImageSavingCount();
+      this.message.set(completed
+        ? `تم حفظ ${completed} صورة قبل تعذر إكمال بقية الدفعة. ${this.errorText(error)}`
+        : this.errorText(error));
+    } finally {
+      this.bulkImageSaving.set(false);
+      this.busy.set(false);
+    }
+  }
+
+  private normalizeImageMatch(value: string): string {
+    return value.toLocaleLowerCase()
+      .normalize('NFD')
+      .replace(/[\u0300-\u036f\u064B-\u065F\u0670\u0640]/g, '')
+      .replace(/[أإآ]/g, 'ا')
+      .replace(/ى/g, 'ي')
+      .replace(/ة/g, 'ه')
+      .replace(/[^\p{L}\p{N}]+/gu, ' ')
+      .trim()
+      .replace(/\s+/g, ' ');
+  }
+
+  private imageMatchScore(fileName: string, productName: string, productId: string): number {
+    if (!fileName) return 0;
+    if (fileName === productName || fileName === productId) return 1;
+    if (productName.includes(fileName) || fileName.includes(productName)) return 0.9;
+    if (productId && (fileName.includes(productId) || productId.includes(fileName))) return 0.86;
+    const fileTokens = this.matchTokens(fileName);
+    const nameTokens = this.matchTokens(productName);
+    const sharedTokens = fileTokens.filter((token) => nameTokens.includes(token)).length;
+    const tokenScore = sharedTokens / Math.max(fileTokens.length, nameTokens.length, 1);
+    const editScore = this.similarityRatio(fileName, productName);
+    return Math.max(tokenScore, editScore * 0.82);
+  }
+
+  private matchTokens(value: string): string[] {
+    return value.split(/\s+/).filter((token) => token.length > 1);
+  }
+
+  private similarityRatio(left: string, right: string): number {
+    const previous = Array.from({ length: right.length + 1 }, (_, index) => index);
+    for (let i = 1; i <= left.length; i++) {
+      let diagonal = previous[0];
+      previous[0] = i;
+      for (let j = 1; j <= right.length; j++) {
+        const above = previous[j];
+        previous[j] = Math.min(previous[j] + 1, previous[j - 1] + 1, diagonal + Number(left[i - 1] !== right[j - 1]));
+        diagonal = above;
+      }
+    }
+    return 1 - previous[right.length] / Math.max(left.length, right.length, 1);
+  }
+
+  private clearBulkImageRowsOnly(): void {
+    for (const row of this.bulkImageRows()) this.releaseBulkImageRow(row);
+    this.bulkImageRows.set([]);
+  }
+
+  private releaseBulkImageRow(row: BulkImageRow): void {
+    if (row.previewUrl.startsWith('blob:')) URL.revokeObjectURL(row.previewUrl);
+  }
 
   protected async setDiscountTargetType(type: 'category' | 'product'): Promise<void> {
     this.discountTargetType.set(type);

@@ -181,6 +181,40 @@ export class CatalogService {
     await this.reloadCatalog();
   }
 
+  async updateProductImages(updates: Array<{ productId: string; image: string; fileName: string }>, onProgress?: (completed: number) => void): Promise<void> {
+    const db = this.requireAdminDb();
+    if (!updates.length) return;
+    if (updates.some(({ image }) => !image.startsWith('data:image/webp;base64,'))) {
+      throw new Error('يجب تحويل كل الصور إلى WebP قبل حفظها.');
+    }
+    const products = new Map(this.products().map((product) => [product.id, product]));
+    if (updates.some(({ productId }) => !products.has(productId))) throw new Error('أحد المنتجات المختارة لم يعد موجوداً في الكتالوج. أعيدي تحميل الصفحة.');
+    if (new Set(updates.map(({ productId }) => productId)).size !== updates.length) throw new Error('تم ربط أكثر من صورة بالمنتج نفسه. اختاري صورة واحدة لكل منتج.');
+
+    for (let offset = 0; offset < updates.length; offset += 200) {
+      const batch = writeBatch(db);
+      const chunk = updates.slice(offset, offset + 200);
+      for (const update of chunk) {
+        const product = products.get(update.productId)!;
+        batch.update(doc(db, 'products', update.productId), { image: update.image });
+        const auditRef = doc(collection(db, 'auditLogs'));
+        const user = this.session();
+        batch.set(auditRef, {
+          action: 'update',
+          productName: product.name,
+          categoryName: product.categoryName,
+          details: `تحديث الصورة جماعياً: ${update.fileName} (WebP)`,
+          adminName: user?.email ?? '',
+          email: user?.email ?? '',
+          createdAt: serverTimestamp()
+        });
+      }
+      await batch.commit();
+      onProgress?.(offset + chunk.length);
+    }
+    await this.reloadCatalog();
+  }
+
   async saveCategory(input: { id?: string; name: string; subtitle: string; description: string; image: string; parentId?: string }): Promise<void> {
     const db = this.requireAdminDb();
     const categoryId = input.id ?? (input.name.toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '') || crypto.randomUUID());
@@ -260,8 +294,9 @@ export class CatalogService {
   }
 
   async uploadImage(file: File): Promise<string> { return this.compressImage(file); }
+  async uploadImageAsWebp(file: File): Promise<string> { return this.compressImage(file, true); }
 
-  private async compressImage(file: File): Promise<string> {
+  private async compressImage(file: File, webpOnly = false): Promise<string> {
     if (!this.browser) throw new Error('ضغط الصور متاح من المتصفح فقط.');
     const image = await createImageBitmap(file);
     const canvas = document.createElement('canvas');
@@ -270,7 +305,7 @@ export class CatalogService {
     const context = canvas.getContext('2d');
     if (!context) throw new Error('تعذر تجهيز الصورة.');
     context.drawImage(image, 0, 0, canvas.width, canvas.height); image.close();
-    for (const type of ['image/webp', 'image/jpeg']) {
+    for (const type of webpOnly ? ['image/webp'] : ['image/webp', 'image/jpeg']) {
       for (let quality = 0.86; quality >= 0.3; quality -= 0.08) {
         const blob = await new Promise<Blob | null>((resolve) => canvas.toBlob(resolve, type, quality));
         if (blob && blob.size < 150 * 1024) return await new Promise<string>((resolve, reject) => {
