@@ -91,14 +91,19 @@
     @if (priceImportRows().length) {
       <section class="panel">
         <div class="section-title"><div><p class="eyebrow">مراجعة قبل الحفظ</p><h2>معاينة استيراد المنتجات <span>{{ priceImportUpdates() }} تغييرات</span></h2></div><button type="button" class="button button--quiet" (click)="priceImportRows.set([])">إلغاء المعاينة</button></div>
-        <p class="notice">إضافات جديدة {{ importSummary().creates }} · تعديلات لمنتجات موجودة {{ importSummary().updates }} · دون تغيير {{ importSummary().unchanged }} · أخطاء {{ importSummary().errors }}. «تعديل» يعني مطابقة المنتج الموجود وتحديث بياناته بدلاً من إنشاء نسخة. اختاري تصنيفاً للصفوف التي تطلبه؛ الصفوف الأخرى ذات الأخطاء ستُتخطى. المنتجات غير الموجودة في الملف لا تتغير، والصور الحالية محفوظة.</p>
+        <p class="notice">إضافات جديدة {{ importSummary().creates }} · تعديلات لمنتجات موجودة {{ importSummary().updates }} · دون تغيير {{ importSummary().unchanged }} · أخطاء {{ importSummary().errors }}. «تعديل» يعني مطابقة المنتج الموجود وتحديث بياناته بدلاً من إنشاء نسخة. اقتراحات تشابه الاسم لا تختار المنتج تلقائياً؛ أكّدي المطابقة أو اختاري منتجاً جديداً. المنتجات غير الموجودة في الملف لا تتغير، والصور الحالية محفوظة.</p>
         <div class="price-import__table-wrap"><table class="price-import__table"><thead><tr><th>المنتج</th><th>المعرّف</th><th>التصنيف</th><th>السعر ل.س</th><th>الحالة</th></tr></thead><tbody>
           @for (row of priceImportRows(); track row.row) {
             <tr><td>{{ row.name || 'بدون اسم' }}</td><td>{{ row.id || (row.action === 'create' ? 'جديد' : '—') }}</td><td>
               @if (row.action === 'error' && row.issue?.includes('التصنيف')) {
                 <select [value]="row.categoryId" (change)="setImportCategory(row.row, $any($event.target).value)" [attr.aria-label]="'اختيار تصنيف للمنتج ' + row.name"><option value="">اختاري تصنيفاً...</option>@for (category of catalog.categoryRows(); track category.id) { <option [value]="category.id">{{ category.name }}</option> }</select>
+                @if (row.categoryCandidates?.length) { <small>اقتراحات لتصنيف الملف: @for (id of row.categoryCandidates; track id) { {{ importCategoryName(id) }}@if (!$last) {، } }</small> }
               } @else { {{ importCategoryName(row.categoryId) || '—' }} }
-            </td><td>{{ row.price.toLocaleString('en-US') }}</td><td>{{ row.issue || (row.action === 'create' ? 'إضافة جديدة' : row.action === 'update' ? 'تعديل منتج موجود' : 'مطابق ولا يحتاج تغيير') }}</td></tr>
+            </td><td>{{ row.price.toLocaleString('en-US') }}</td><td>
+              @if (row.productCandidates?.length && !row.productMatchChosen) {
+                <span>{{ row.issue }}</span><select [value]="''" (change)="setImportProductMatch(row.row, $any($event.target).value)" [attr.aria-label]="'تأكيد مطابقة المنتج ' + row.name"><option value="">اختاري منتجاً موجوداً أو جديداً...</option>@for (id of row.productCandidates; track id) { @if (catalog.products().find(p => p.id === id); as candidate) { <option [value]="candidate.id">تحديث: {{ candidate.name }}</option> } }<option value="new">هذا منتج جديد</option></select>
+              } @else { {{ row.issue || (row.action === 'create' ? 'إضافة جديدة' : row.action === 'update' ? 'تعديل منتج موجود' : 'مطابق ولا يحتاج تغيير') }} }
+            </td></tr>
           }
         </tbody></table></div>
         <div class="form-actions"><button type="button" class="button" [disabled]="busy() || !priceImportUpdates()" (click)="applyPriceImport()">{{ busy() ? 'جارٍ التطبيق...' : 'تأكيد تطبيق المنتجات الصالحة' }}</button></div>

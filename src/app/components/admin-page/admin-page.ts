@@ -49,7 +49,7 @@ export class AdminPage {
   protected readonly editingDiscount = signal<CatalogDiscount | null>(null);
   protected readonly discountSelectionIsEditing = signal(false);
   protected readonly discountSearch = signal('');
-  protected readonly priceImportRows = signal<Array<{ row: number; id?: string; categoryId: string; name: string; price: number; description: string; ingredients: string[]; featured: boolean; action: 'create' | 'update' | 'unchanged' | 'error'; issue?: string }>>([]);
+  protected readonly priceImportRows = signal<Array<{ row: number; id?: string; categoryId: string; name: string; price: number; description: string; ingredients: string[]; featured: boolean; action: 'create' | 'update' | 'unchanged' | 'error'; issue?: string; categoryCandidates?: string[]; productCandidates?: string[]; productMatchChosen?: boolean; hasDescription?: boolean; hasIngredients?: boolean; hasFeatured?: boolean }>>([]);
   protected readonly importSummary = computed(() => ({ creates: this.priceImportRows().filter((row) => row.action === 'create').length, updates: this.priceImportRows().filter((row) => row.action === 'update').length, unchanged: this.priceImportRows().filter((row) => row.action === 'unchanged').length, errors: this.priceImportRows().filter((row) => row.action === 'error').length }));
   protected readonly activeDiscounts = computed(() => this.catalog.discounts().filter((discount) => discount.active));
   protected readonly visibleProducts = computed(() => {
@@ -204,6 +204,9 @@ export class AdminPage {
         let issue = '';
         const currentById = suppliedId ? products.get(suppliedId) : undefined;
         let category = categories.find((item) => item.id === categoryValue || this.normalizeImportText(item.name) === this.normalizeImportText(categoryValue) || this.normalizeImportText(item.slug) === this.normalizeImportText(categoryValue));
+        const categoryCandidates = !category && categoryValue
+          ? categories.filter((item) => this.similarityRatio(this.normalizeImportText(categoryValue), this.normalizeImportText(item.name)) >= 0.45 || this.similarityRatio(this.normalizeImportText(categoryValue), this.normalizeImportText(item.slug)) >= 0.45).map((item) => item.id)
+          : [];
         if (!category && !categoryValue && currentById) category = categories.find((item) => item.id === currentById.categoryId || item.slug === currentById.categorySlug);
         if (!category && !categoryValue && name) {
           const matchingCategories = categories.filter((item) => this.catalog.products().some((product) => product.categorySlug === item.slug && this.normalizeImportText(product.name) === this.normalizeImportText(name)));
@@ -216,6 +219,9 @@ export class AdminPage {
         if (keys.has(key)) issue = 'المنتج مكرر داخل الملف';
         keys.add(key);
         const matchesByName = name && category ? this.catalog.products().filter((product) => product.categorySlug === category!.slug && this.normalizeImportText(product.name) === this.normalizeImportText(name)) : [];
+        const productCandidates = name && category && matchesByName.length === 0
+          ? this.catalog.products().filter((product) => product.categorySlug === category!.slug && this.similarityRatio(this.normalizeImportText(product.name), this.normalizeImportText(name)) >= 0.65).map((product) => product.id)
+          : [];
         const current = currentById ?? (matchesByName.length === 1 ? matchesByName[0] : undefined);
         const resolvedDescription = headers.includes('description') ? description : current?.description ?? '';
         const resolvedIngredients = headers.includes('ingredients') ? ingredients : current?.ingredients ?? [];
@@ -231,7 +237,8 @@ export class AdminPage {
         const productId = current?.id ?? id;
         const resolvedCategoryId = categoryId || current?.categoryId || '';
         const same = current && current.name === name && current.price === price && current.categoryId === resolvedCategoryId && current.description === resolvedDescription && current.featured === resolvedFeatured && JSON.stringify(current.ingredients) === JSON.stringify(resolvedIngredients);
-        return [{ row: index + headerIndex + 2, id: productId, categoryId: resolvedCategoryId, name, price, description: resolvedDescription, ingredients: resolvedIngredients, featured: resolvedFeatured, action: issue ? 'error' as const : same ? 'unchanged' as const : isNew ? 'create' as const : 'update' as const, issue: issue || undefined }];
+        const productIssue = !issue && productCandidates.length ? 'هل تقصدين أحد المنتجات الموجودة؟ اختاريه للتحديث أو اختاري منتج جديد.' : issue;
+        return [{ row: index + headerIndex + 2, id: productId, categoryId: resolvedCategoryId, name, price, description: resolvedDescription, ingredients: resolvedIngredients, featured: resolvedFeatured, action: productIssue ? 'error' as const : same ? 'unchanged' as const : isNew ? 'create' as const : 'update' as const, issue: productIssue || undefined, categoryCandidates, productCandidates, productMatchChosen: Boolean(currentById || matchesByName.length), hasDescription: headers.includes('description'), hasIngredients: headers.includes('ingredients'), hasFeatured: headers.includes('featured') }];
       });
       if (!preview.length) throw new Error('لم أجد صفوف منتجات في ورقة العمل.');
       this.priceImportRows.set(preview);
@@ -274,10 +281,30 @@ export class AdminPage {
       const matches = this.catalog.products().filter((product) => product.categorySlug === category.slug && this.normalizeImportText(product.name) === this.normalizeImportText(row.name));
       if (matches.length > 1) return { ...row, categoryId, issue: 'يوجد أكثر من منتج بهذا الاسم والتصنيف؛ أضيفي معرّف المنتج للصف.' };
       const current = matches[0];
+      const candidates = current ? [] : this.catalog.products().filter((product) => product.categorySlug === category.slug && this.similarityRatio(this.normalizeImportText(product.name), this.normalizeImportText(row.name)) >= 0.65).map((product) => product.id);
       const same = current && current.name === row.name && current.price === row.price && current.categoryId === category.id && current.description === row.description && current.featured === row.featured && JSON.stringify(current.ingredients) === JSON.stringify(row.ingredients);
-      return { ...row, id: current?.id, categoryId, action: same ? 'unchanged' as const : current ? 'update' as const : 'create' as const, issue: undefined };
+      return { ...row, id: current?.id, categoryId, categoryCandidates: [], productCandidates: candidates, productMatchChosen: Boolean(current), action: candidates.length ? 'error' as const : same ? 'unchanged' as const : current ? 'update' as const : 'create' as const, issue: candidates.length ? 'هل تقصدين أحد المنتجات الموجودة؟ اختاريه للتحديث أو اختاري منتج جديد.' : undefined };
     }));
     this.message.set(`تم اختيار تصنيف «${category.name}». راجعي حالة الصف ثم طبّقي المنتجات الصالحة.`);
+  }
+
+  protected setImportProductMatch(rowNumber: number, productId: string): void {
+    this.priceImportRows.update((rows) => rows.map((row) => {
+      if (row.row !== rowNumber) return row;
+      if (!productId || productId === 'new') {
+        const category = this.catalog.categoryRows().find((item) => item.id === row.categoryId);
+        if (!category) return row;
+        return { ...row, id: undefined, productMatchChosen: true, action: 'create' as const, issue: undefined };
+      }
+      const product = this.catalog.products().find((item) => item.id === productId);
+      if (!product) return row;
+      const description = row.hasDescription ? row.description : product.description;
+      const ingredients = row.hasIngredients ? row.ingredients : product.ingredients;
+      const featured = row.hasFeatured ? row.featured : Boolean(product.featured);
+      const same = product.name === row.name && product.price === row.price && product.categoryId === row.categoryId && product.description === description && Boolean(product.featured) === featured && JSON.stringify(product.ingredients) === JSON.stringify(ingredients);
+      return { ...row, id: product.id, description, ingredients, featured, productMatchChosen: true, action: same ? 'unchanged' as const : 'update' as const, issue: undefined };
+    }));
+    this.message.set('تم تحديث اختيار مطابقة المنتج. راجعي الصفوف ثم طبّقي المنتجات الصالحة.');
   }
 
   protected priceImportUpdates(): number {
@@ -290,7 +317,7 @@ export class AdminPage {
     const key = this.normalizeImportText(String(value ?? '')).replace(/[_-]+/g, ' ').replace(/[()]/g, '').replace(/\s+/g, ' ');
     if (['id', 'product id', 'product_id', 'معرف المنتج', 'معرّف المنتج', 'كود المنتج'].includes(key)) return 'id';
     if (['category id', 'category_id', 'categoryid', 'معرف التصنيف', 'كود التصنيف'].includes(key)) return 'categoryId';
-    if (['category', 'category name', 'التصنيف', 'القسم', 'الفئة'].includes(key)) return 'category';
+    if (['category', 'category name', 'التصنيف', 'تصنيف', 'نوع', 'القسم', 'الفئة'].includes(key)) return 'category';
     if (['name', 'product', 'product name', 'item', 'اسم المنتج', 'المنتج', 'الصنف', 'اسم الصنف'].includes(key)) return 'name';
     if (['price', 'price syp', 'new price', 'السعر', 'السعر الجديد', 'السعر ل س'].includes(key)) return 'price';
     if (['description', 'الوصف'].includes(key)) return 'description';
