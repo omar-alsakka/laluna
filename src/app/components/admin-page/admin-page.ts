@@ -180,42 +180,63 @@ export class AdminPage {
       const workbook = XLSX.read(await file.arrayBuffer(), { type: 'array', cellDates: false });
       const sheet = workbook.Sheets[workbook.SheetNames[0]];
       const rows = XLSX.utils.sheet_to_json<unknown[]>(sheet, { header: 1, defval: '', raw: true });
-      if (rows.length > 10002 || rows[0]?.[0] !== 'LALUNA_PRODUCT_WORKBOOK_V1') throw new Error('المخطط غير مدعوم. استخدمي ملف laluna-products-v1.xlsx المصدّر من مساحة الموظف.');
-      const expected = ['product_id', 'category_id', 'name', 'price_syp', 'description', 'ingredients', 'featured', 'needs_image'];
-      if (JSON.stringify(rows[1]) !== JSON.stringify(expected)) throw new Error('عناوين الأعمدة غير مطابقة للمخطط V1.');
+      if (!rows.length || rows.length > 10002) throw new Error('الملف فارغ أو يحتوي على أكثر من 10,000 صف.');
+      const standardTemplate = rows[0]?.[0] === 'LALUNA_PRODUCT_WORKBOOK_V1';
+      const headerIndex = standardTemplate ? 1 : rows.findIndex((row) => row.some((cell) => this.importHeaderKey(cell) === 'name') && row.some((cell) => this.importHeaderKey(cell) === 'price'));
+      if (headerIndex < 0) throw new Error('لم أجد صف العناوين. يجب أن يحتوي الملف على عمود لاسم المنتج وعمود للسعر.');
+      const headers = rows[headerIndex].map((cell) => this.importHeaderKey(cell));
+      const at = (cells: unknown[], key: string): unknown => cells[headers.indexOf(key)];
       const products = new Map(this.catalog.products().map((product) => [product.id, product]));
-      const categories = new Set(this.catalog.categoryRows().map((category) => category.id));
+      const categories = this.catalog.categoryRows();
       const keys = new Set<string>();
-      let structuralError = '';
-      const preview = rows.slice(2).flatMap((cells, index) => {
-        const [idCell, categoryCell, nameCell, priceCell, descriptionCell, ingredientsCell, featuredCell] = cells;
+      const preview = rows.slice(headerIndex + 1).flatMap((cells, index) => {
         if (cells.every((cell) => cell === '' || cell == null)) return [];
-        const id = String(idCell ?? '').trim() || undefined;
-        const categoryId = String(categoryCell ?? '').trim();
-        const name = String(nameCell ?? '').trim();
-        const price = typeof priceCell === 'number' ? priceCell : Number(priceCell);
-        const description = String(descriptionCell ?? '');
-        const ingredients = Array.isArray(ingredientsCell) ? ingredientsCell.map(String) : String(ingredientsCell ?? '').split(/[،,]/).map((part) => part.trim()).filter(Boolean);
-        const featured = featuredCell === true || featuredCell === 1 || String(featuredCell).toLowerCase() === 'true';
+        const suppliedId = String(at(cells, 'id') ?? '').trim();
+        const name = String(at(cells, 'name') ?? '').trim();
+        const priceValue = at(cells, 'price');
+        const price = typeof priceValue === 'number' ? priceValue : Number(String(priceValue ?? '').replace(/[\s,،]/g, ''));
+        const categoryValue = String(at(cells, 'categoryId') ?? at(cells, 'category') ?? '').trim();
+        const description = headers.includes('description') ? String(at(cells, 'description') ?? '') : '';
+        const ingredientsValue = at(cells, 'ingredients');
+        const ingredients = headers.includes('ingredients') ? (Array.isArray(ingredientsValue) ? ingredientsValue.map(String) : String(ingredientsValue ?? '').split(/[،,]/).map((part) => part.trim()).filter(Boolean)) : [];
+        const featuredValue = at(cells, 'featured');
+        const featured = headers.includes('featured') ? featuredValue === true || featuredValue === 1 || ['true', 'yes', 'نعم'].includes(String(featuredValue).toLowerCase()) : false;
         let issue = '';
-        const key = id ?? `new-row-${index}`;
-        if (keys.has(key)) { issue = 'معرّف المنتج مكرر في الملف'; structuralError = issue; }
+        const currentById = suppliedId ? products.get(suppliedId) : undefined;
+        let category = categories.find((item) => item.id === categoryValue || this.normalizeImportText(item.name) === this.normalizeImportText(categoryValue) || this.normalizeImportText(item.slug) === this.normalizeImportText(categoryValue));
+        if (!category && !categoryValue && currentById) category = categories.find((item) => item.id === currentById.categoryId || item.slug === currentById.categorySlug);
+        if (!category && !categoryValue && name) {
+          const matchingCategories = categories.filter((item) => this.catalog.products().some((product) => product.categorySlug === item.slug && this.normalizeImportText(product.name) === this.normalizeImportText(name)));
+          if (matchingCategories.length === 1) category = matchingCategories[0];
+          else if (!matchingCategories.length && categories.length === 1) category = categories[0];
+        }
+        const categoryId = category?.id ?? '';
+        const id = suppliedId || undefined;
+        const key = id ?? `${categoryId}:${this.normalizeImportText(name)}`;
+        if (keys.has(key)) issue = 'المنتج مكرر داخل الملف';
         keys.add(key);
-        if (id?.startsWith('new:') && !/^new:[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(id)) { issue = 'مفتاح المنتج الجديد غير صالح'; structuralError = issue; }
-        if (id && !id.startsWith('new:') && !products.has(id)) { issue = 'معرّف المنتج غير موجود في الكتالوج'; structuralError = issue; }
-        if (!categoryId || !categories.has(categoryId)) { issue = 'معرّف التصنيف غير معروف'; structuralError = issue; }
-        if (!name || name.length > 200) { issue = 'الاسم مطلوب ويجب ألا يتجاوز 200 حرف'; structuralError = issue; }
-        if (!Number.isFinite(price) || price < 0) { issue = 'السعر يجب أن يكون رقماً غير سالب'; structuralError = issue; }
-        if (description.length > 4000 || ingredients.some((item) => item.length > 200)) { issue = 'الوصف أو أحد المكونات أطول من الحد المسموح'; structuralError = issue; }
-        const isNew = !id || id.startsWith('new:');
-        const current = !isNew && id ? products.get(id) : undefined;
-        const same = current && current.name === name && current.price === price && current.categoryId === categoryId && current.description === description && current.featured === featured && JSON.stringify(current.ingredients) === JSON.stringify(ingredients);
-        return [{ row: index + 3, id: isNew ? id : id, categoryId, name, price, description, ingredients, featured, action: issue ? 'error' as const : same ? 'unchanged' as const : isNew ? 'create' as const : 'update' as const, issue: issue || undefined }];
+        const matchesByName = name && category ? this.catalog.products().filter((product) => product.categorySlug === category!.slug && this.normalizeImportText(product.name) === this.normalizeImportText(name)) : [];
+        const current = currentById ?? (matchesByName.length === 1 ? matchesByName[0] : undefined);
+        const resolvedDescription = headers.includes('description') ? description : current?.description ?? '';
+        const resolvedIngredients = headers.includes('ingredients') ? ingredients : current?.ingredients ?? [];
+        const resolvedFeatured = headers.includes('featured') ? featured : Boolean(current?.featured);
+        if (!issue && id?.startsWith('new:') && !/^new:[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(id)) issue = 'مفتاح المنتج الجديد غير صالح';
+        if (!issue && id && !id.startsWith('new:') && !currentById) issue = 'معرّف المنتج غير موجود في الكتالوج';
+        if (!issue && matchesByName.length > 1) issue = 'يوجد أكثر من منتج بهذا الاسم والتصنيف؛ أضيفي معرّف المنتج للصف.';
+        if (!issue && !category) issue = categoryValue ? `التصنيف غير معروف: ${categoryValue}` : 'التصنيف مطلوب؛ أضيفي عمود التصنيف أو معرّف التصنيف.';
+        if (!issue && (!name || name.length > 200)) issue = 'الاسم مطلوب ويجب ألا يتجاوز 200 حرف';
+        if (!issue && (!Number.isFinite(price) || price < 0)) issue = 'السعر يجب أن يكون رقماً غير سالب';
+        if (!issue && (description.length > 4000 || ingredients.some((item) => item.length > 200))) issue = 'الوصف أو أحد المكونات أطول من الحد المسموح';
+        const isNew = !current;
+        const productId = current?.id ?? id;
+        const resolvedCategoryId = categoryId || current?.categoryId || '';
+        const same = current && current.name === name && current.price === price && current.categoryId === resolvedCategoryId && current.description === resolvedDescription && current.featured === resolvedFeatured && JSON.stringify(current.ingredients) === JSON.stringify(resolvedIngredients);
+        return [{ row: index + headerIndex + 2, id: productId, categoryId: resolvedCategoryId, name, price, description: resolvedDescription, ingredients: resolvedIngredients, featured: resolvedFeatured, action: issue ? 'error' as const : same ? 'unchanged' as const : isNew ? 'create' as const : 'update' as const, issue: issue || undefined }];
       });
       if (!preview.length) throw new Error('لم أجد صفوف منتجات في ورقة العمل.');
-      if (structuralError) preview.forEach((row) => { if (!row.issue) { row.action = 'error'; row.issue = 'أوقِف الاستيراد بسبب أخطاء أخرى في الملف'; } });
+      if (preview.some((row) => row.action === 'error')) preview.forEach((row) => { if (!row.issue) { row.action = 'error'; row.issue = 'أوقِف الاستيراد بسبب أخطاء أخرى في الملف'; } });
       this.priceImportRows.set(preview);
-      this.message.set(structuralError ? 'يوجد خطأ في الملف؛ لن تُكتب أي بيانات حتى تصحيح جميع الصفوف.' : `تمت معاينة ${preview.length} صفاً. الصور الحالية محفوظة، ويمكن رفع الصور لاحقاً من محرر المنتج.`);
+      this.message.set(preview.some((row) => row.action === 'error') ? 'يوجد خطأ في الملف؛ لن تُكتب أي بيانات حتى تصحيح جميع الصفوف.' : `تمت معاينة ${preview.length} صفاً. الصور الحالية محفوظة، ويمكن رفع الصور لاحقاً من محرر المنتج.`);
     } catch (error) {
       this.message.set(this.errorText(error));
     } finally {
@@ -247,6 +268,20 @@ export class AdminPage {
     return this.priceImportRows().filter((row) => row.action === 'create' || row.action === 'update').length;
   }
   protected importCategoryName(id: string): string { return this.catalog.categoryRows().find((category) => category.id === id)?.name ?? id; }
+
+  private normalizeImportText(value: string): string { return value.normalize('NFKC').toLocaleLowerCase().replace(/[\u064B-\u065F\u0670\u0640]/g, '').replace(/[إأآ]/g, 'ا').replace(/ى/g, 'ي').replace(/ة/g, 'ه').replace(/[_-]+/g, ' ').replace(/\s+/g, ' ').trim(); }
+  private importHeaderKey(value: unknown): string {
+    const key = this.normalizeImportText(String(value ?? '')).replace(/[_-]+/g, ' ').replace(/[()]/g, '').replace(/\s+/g, ' ');
+    if (['id', 'product id', 'product_id', 'معرف المنتج', 'معرّف المنتج', 'كود المنتج'].includes(key)) return 'id';
+    if (['category id', 'category_id', 'categoryid', 'معرف التصنيف', 'كود التصنيف'].includes(key)) return 'categoryId';
+    if (['category', 'category name', 'التصنيف', 'القسم', 'الفئة'].includes(key)) return 'category';
+    if (['name', 'product', 'product name', 'item', 'اسم المنتج', 'المنتج', 'الصنف', 'اسم الصنف'].includes(key)) return 'name';
+    if (['price', 'price syp', 'new price', 'السعر', 'السعر الجديد', 'السعر ل س'].includes(key)) return 'price';
+    if (['description', 'الوصف'].includes(key)) return 'description';
+    if (['ingredients', 'المكونات'].includes(key)) return 'ingredients';
+    if (['featured', 'مميز', 'منتج مميز'].includes(key)) return 'featured';
+    return key;
+  }
 
   protected async previewBulkImages(event: Event): Promise<void> {
     const input = event.target as HTMLInputElement;
