@@ -234,9 +234,11 @@ export class AdminPage {
         return [{ row: index + headerIndex + 2, id: productId, categoryId: resolvedCategoryId, name, price, description: resolvedDescription, ingredients: resolvedIngredients, featured: resolvedFeatured, action: issue ? 'error' as const : same ? 'unchanged' as const : isNew ? 'create' as const : 'update' as const, issue: issue || undefined }];
       });
       if (!preview.length) throw new Error('لم أجد صفوف منتجات في ورقة العمل.');
-      if (preview.some((row) => row.action === 'error')) preview.forEach((row) => { if (!row.issue) { row.action = 'error'; row.issue = 'أوقِف الاستيراد بسبب أخطاء أخرى في الملف'; } });
       this.priceImportRows.set(preview);
-      this.message.set(preview.some((row) => row.action === 'error') ? 'يوجد خطأ في الملف؛ لن تُكتب أي بيانات حتى تصحيح جميع الصفوف.' : `تمت معاينة ${preview.length} صفاً. الصور الحالية محفوظة، ويمكن رفع الصور لاحقاً من محرر المنتج.`);
+      const errors = preview.filter((row) => row.action === 'error').length;
+      this.message.set(errors
+        ? `تمت معاينة ${preview.length} صفاً؛ ${errors} صفوف فيها أخطاء. يمكن تطبيق الصفوف الصالحة فقط، ولن تُحفظ الصفوف الخاطئة.`
+        : `تمت معاينة ${preview.length} صفاً. الصور الحالية محفوظة، ويمكن رفع الصور لاحقاً من محرر المنتج.`);
     } catch (error) {
       this.message.set(this.errorText(error));
     } finally {
@@ -248,15 +250,15 @@ export class AdminPage {
   protected async applyPriceImport(): Promise<void> {
     const rows = this.priceImportRows().filter((row) => row.action === 'create' || row.action === 'update');
     if (!rows.length) { this.message.set('لا توجد إضافات أو تعديلات صالحة للتطبيق.'); return; }
-    if (this.priceImportRows().some((row) => row.action === 'error')) { this.message.set('صححي أخطاء الملف أولاً؛ تم منع الحفظ لتفادي تطبيق جزئي غير مقصود.'); return; }
-    if (!window.confirm(`سيتم إنشاء ${rows.filter((row) => row.action === 'create').length} وتحديث ${rows.filter((row) => row.action === 'update').length} منتجات. المنتجات الغائبة لن تُحذف. متابعة؟`)) return;
+    const errors = this.priceImportRows().filter((row) => row.action === 'error').length;
+    if (!window.confirm(`سيتم إنشاء ${rows.filter((row) => row.action === 'create').length} وتحديث ${rows.filter((row) => row.action === 'update').length} منتجات. ${errors ? `سيتم تخطي ${errors} صفوف فيها أخطاء.` : ''} المنتجات الغائبة لن تُحذف. متابعة؟`)) return;
     this.busy.set(true);
     this.message.set('');
     try {
       await this.catalog.applyProductImport(rows.map(({ id, categoryId, name, price, description, ingredients, featured }) => ({ id, categoryId, name, price, description, ingredients, featured })), { fileName: 'laluna-products-v1.xlsx', schemaVersion: 1 });
       this.priceImportRows.set([]);
       this.selectedCategoryId.set('');
-      this.message.set(`تم تطبيق ${rows.length} إضافة وتعديل بنجاح.`);
+      this.message.set(`تم تطبيق ${rows.length} إضافة وتعديل بنجاح.${errors ? ` تم تخطي ${errors} صفوف فيها أخطاء؛ راجعي حالة كل صف في المعاينة.` : ''}`);
     } catch (error) {
       this.message.set(this.errorText(error));
     } finally {

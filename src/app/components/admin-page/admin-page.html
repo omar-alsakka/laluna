@@ -91,13 +91,13 @@
     @if (priceImportRows().length) {
       <section class="panel">
         <div class="section-title"><div><p class="eyebrow">مراجعة قبل الحفظ</p><h2>معاينة استيراد المنتجات <span>{{ priceImportUpdates() }} تغييرات</span></h2></div><button type="button" class="button button--quiet" (click)="priceImportRows.set([])">إلغاء المعاينة</button></div>
-        <p class="notice">إضافات {{ importSummary().creates }} · تعديلات {{ importSummary().updates }} · دون تغيير {{ importSummary().unchanged }} · أخطاء {{ importSummary().errors }}. المطابقة بمعرّف Firestore فقط. العناصر الغائبة لا تتغير، والصور الحالية محفوظة.</p>
+        <p class="notice">إضافات {{ importSummary().creates }} · تعديلات {{ importSummary().updates }} · دون تغيير {{ importSummary().unchanged }} · أخطاء {{ importSummary().errors }}. الصفوف ذات الأخطاء ستُتخطى ويمكن تطبيق بقية الصفوف الصالحة. المنتجات غير الموجودة في الملف لا تتغير، والصور الحالية محفوظة.</p>
         <div class="price-import__table-wrap"><table class="price-import__table"><thead><tr><th>المنتج</th><th>المعرّف</th><th>التصنيف</th><th>السعر ل.س</th><th>الحالة</th></tr></thead><tbody>
           @for (row of priceImportRows(); track row.row) {
             <tr><td>{{ row.name || 'بدون اسم' }}</td><td>{{ row.id || 'جديد' }}</td><td>{{ importCategoryName(row.categoryId) || '—' }}</td><td>{{ row.price.toLocaleString('en-US') }}</td><td>{{ row.issue || (row.action === 'create' ? 'إضافة' : row.action === 'update' ? 'تعديل' : 'مطابق') }}</td></tr>
           }
         </tbody></table></div>
-        <div class="form-actions"><button type="button" class="button" [disabled]="busy() || !priceImportUpdates() || priceImportRows().some(r => r.action === 'error')" (click)="applyPriceImport()">{{ busy() ? 'جارٍ التطبيق...' : 'تأكيد تطبيق المنتجات' }}</button></div>
+        <div class="form-actions"><button type="button" class="button" [disabled]="busy() || !priceImportUpdates()" (click)="applyPriceImport()">{{ busy() ? 'جارٍ التطبيق...' : 'تأكيد تطبيق المنتجات الصالحة' }}</button></div>
       </section>
     }
 
