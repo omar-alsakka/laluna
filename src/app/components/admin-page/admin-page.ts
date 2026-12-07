@@ -266,6 +266,20 @@ export class AdminPage {
     }
   }
 
+  protected setImportCategory(rowNumber: number, categoryId: string): void {
+    const category = this.catalog.categoryRows().find((item) => item.id === categoryId);
+    if (!category) return;
+    this.priceImportRows.update((rows) => rows.map((row) => {
+      if (row.row !== rowNumber || row.action !== 'error' || !row.issue?.includes('التصنيف')) return row;
+      const matches = this.catalog.products().filter((product) => product.categorySlug === category.slug && this.normalizeImportText(product.name) === this.normalizeImportText(row.name));
+      if (matches.length > 1) return { ...row, categoryId, issue: 'يوجد أكثر من منتج بهذا الاسم والتصنيف؛ أضيفي معرّف المنتج للصف.' };
+      const current = matches[0];
+      const same = current && current.name === row.name && current.price === row.price && current.categoryId === category.id && current.description === row.description && current.featured === row.featured && JSON.stringify(current.ingredients) === JSON.stringify(row.ingredients);
+      return { ...row, id: current?.id, categoryId, action: same ? 'unchanged' as const : current ? 'update' as const : 'create' as const, issue: undefined };
+    }));
+    this.message.set(`تم اختيار تصنيف «${category.name}». راجعي حالة الصف ثم طبّقي المنتجات الصالحة.`);
+  }
+
   protected priceImportUpdates(): number {
     return this.priceImportRows().filter((row) => row.action === 'create' || row.action === 'update').length;
   }
