@@ -283,25 +283,59 @@ main {
 }
 
 .category-group__children {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 0.45rem;
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(110px, 1fr));
+  gap: 0.55rem;
   padding-inline: 0.15rem;
 }
 
 .category-group__child {
-  padding: 0.4rem 0.7rem;
+  position: relative;
+  display: grid;
+  min-height: 100px;
+  overflow: hidden;
+  align-items: end;
+  padding: 0.55rem;
   border: 1px solid rgba(var(--color-accent-rgb), 0.34);
-  border-radius: 999px;
+  border-radius: 16px;
   color: var(--color-text);
   background: var(--color-secondary);
   font-size: 0.86rem;
+  font-weight: 700;
   text-decoration: none;
+}
+
+.category-group__child img {
+  position: absolute;
+  inset: 0;
+  z-index: 0;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  transition: transform 0.3s ease;
+}
+
+.category-group__child::after {
+  position: absolute;
+  inset: 0;
+  z-index: 1;
+  content: '';
+  background: linear-gradient(180deg, transparent 20%, rgba(var(--color-primary-rgb), 0.92));
+}
+
+.category-group__child span {
+  position: relative;
+  z-index: 2;
+  text-shadow: 0 2px 8px rgba(0, 0, 0, 0.8);
 }
 
 .category-group__child:hover {
   border-color: var(--color-accent);
   color: var(--color-accent);
+}
+
+.category-group__child:hover img {
+  transform: scale(1.06);
 }
 
 .category-card {

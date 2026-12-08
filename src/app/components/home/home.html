@@ -67,7 +67,10 @@
           @if (childCategories(category.id).length) {
             <div class="category-group__children" [attr.aria-label]="languageService.isArabic() ? 'تصنيفات فرعية من ' + category.name : 'Subcategories of ' + category.name">
               @for (child of childCategories(category.id); track child.id) {
-                <a class="category-group__child" [routerLink]="['/category', child.slug]">{{ languageService.isArabic() ? child.name : categoryNames[child.slug] || child.subtitle }}</a>
+                <a class="category-group__child" [routerLink]="['/category', child.slug]">
+                  <img [src]="child.image" [alt]="''" />
+                  <span>{{ languageService.isArabic() ? child.name : categoryNames[child.slug] || child.subtitle }}</span>
+                </a>
               }
             </div>
           }
