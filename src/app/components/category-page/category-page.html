@@ -27,9 +27,12 @@
       </header>
 
       @if (childCategories().length) {
-        <nav class="child-category-links" style="display:flex;flex-wrap:wrap;gap:.6rem;margin-bottom:1.2rem" [attr.aria-label]="languageService.isArabic() ? 'التصنيفات الفرعية' : 'Subcategories'">
+        <nav class="child-category-grid" [attr.aria-label]="languageService.isArabic() ? 'التصنيفات الفرعية' : 'Subcategories'">
           @for (child of childCategories(); track child.id) {
-            <a class="back-link" [routerLink]="['/category', child.slug]">{{ languageService.isArabic() ? child.name : categoryNames[child.slug] || child.subtitle }}</a>
+            <a class="child-category-card" [routerLink]="['/category', child.slug]">
+              <img [src]="child.image" [alt]="languageService.isArabic() ? child.name : categoryNames[child.slug] || child.subtitle" />
+              <span>{{ languageService.isArabic() ? child.name : categoryNames[child.slug] || child.subtitle }}</span>
+            </a>
           }
         </nav>
       }
@@ -71,7 +74,9 @@
             </span>
           </a>
         } @empty {
-          <p class="empty-products" role="status">{{ languageService.isArabic() ? 'لا توجد منتجات في هذا التصنيف حالياً.' : 'No products are currently available in this category.' }}</p>
+          @if (!childCategories().length) {
+            <p class="empty-products" role="status">{{ languageService.isArabic() ? 'لا توجد منتجات في هذا التصنيف حالياً.' : 'No products are currently available in this category.' }}</p>
+          }
         }
       </section>
     } @else {
