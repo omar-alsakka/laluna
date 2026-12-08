@@ -38,6 +38,10 @@ export class CategoryPage implements OnInit, OnDestroy {
   });
 
   protected readonly category = computed(() => this.catalog.categories().find((category) => category.slug === this.slug()));
+  protected readonly childCategories = computed(() => {
+    const category = this.category();
+    return category ? this.catalog.categories().filter((item) => item.parentId === category.id) : [];
+  });
   protected readonly categoryProducts = computed(() => {
     const category = this.category();
     if (!category) return [];

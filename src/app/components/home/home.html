@@ -52,17 +52,26 @@
     </div>
 
     <div class="categories__grid">
-      @for (category of categories(); track category.slug) {
-        <a class="category-card" [routerLink]="['/category', category.slug]">
-          @if (catalog.categoryDiscount(category.slug); as discount) { <span class="discount-badge">{{ languageService.isArabic() ? 'طلب خارجي' : 'Take Away' }} {{ discount }}%</span> }
-          <span class="category-card__image-wrap">
-            <img [src]="category.image" [alt]="languageService.isArabic() ? category.name : categoryNames[category.slug]" class="category-card__image" />
-          </span>
-          <span class="category-card__content">
-            <span class="category-card__subtitle">{{ category.subtitle }}</span>
-            <span class="category-card__name">{{ languageService.isArabic() ? category.name : categoryNames[category.slug] }}</span>
-          </span>
-        </a>
+      @for (category of categories(); track category.id) {
+        <div class="category-group">
+          <a class="category-card" [routerLink]="['/category', category.slug]">
+            @if (catalog.categoryDiscount(category.slug); as discount) { <span class="discount-badge">{{ languageService.isArabic() ? 'طلب خارجي' : 'Take Away' }} {{ discount }}%</span> }
+            <span class="category-card__image-wrap">
+              <img [src]="category.image" [alt]="languageService.isArabic() ? category.name : categoryNames[category.slug]" class="category-card__image" />
+            </span>
+            <span class="category-card__content">
+              <span class="category-card__subtitle">{{ category.subtitle }}</span>
+              <span class="category-card__name">{{ languageService.isArabic() ? category.name : categoryNames[category.slug] || category.name }}</span>
+            </span>
+          </a>
+          @if (childCategories(category.id).length) {
+            <div class="category-group__children" [attr.aria-label]="languageService.isArabic() ? 'تصنيفات فرعية من ' + category.name : 'Subcategories of ' + category.name">
+              @for (child of childCategories(category.id); track child.id) {
+                <a class="category-group__child" [routerLink]="['/category', child.slug]">{{ languageService.isArabic() ? child.name : categoryNames[child.slug] || child.subtitle }}</a>
+              }
+            </div>
+          }
+        </div>
       }
     </div>
   </section>

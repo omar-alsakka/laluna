@@ -16,7 +16,8 @@ export class Home implements OnInit, OnDestroy {
   protected readonly catalog = inject(CatalogService);
   protected readonly languageService = inject(LanguageService);
   protected readonly cart = inject(CartService);
-  protected readonly categories = this.catalog.categories;
+  protected readonly categories = () => this.catalog.categories().filter((category) => !category.parentId);
+  protected readonly childCategories = (categoryId: string) => this.catalog.categories().filter((category) => category.parentId === categoryId);
   protected readonly featuredProducts = () => this.catalog.products().filter((product) => product.featured).slice(0, 5);
   protected readonly productName = productName;
 

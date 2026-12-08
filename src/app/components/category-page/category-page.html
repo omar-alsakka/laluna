@@ -26,6 +26,14 @@
         <img [src]="selectedCategory.image" [alt]="languageService.isArabic() ? selectedCategory.name : categoryNames[selectedCategory.slug]" width="190" height="190" fetchpriority="high" />
       </header>
 
+      @if (childCategories().length) {
+        <nav class="child-category-links" style="display:flex;flex-wrap:wrap;gap:.6rem;margin-bottom:1.2rem" [attr.aria-label]="languageService.isArabic() ? 'التصنيفات الفرعية' : 'Subcategories'">
+          @for (child of childCategories(); track child.id) {
+            <a class="back-link" [routerLink]="['/category', child.slug]">{{ languageService.isArabic() ? child.name : categoryNames[child.slug] || child.subtitle }}</a>
+          }
+        </nav>
+      }
+
       <div class="order-type-switch" [attr.aria-label]="languageService.isArabic() ? 'نوع الطلب' : 'Order type'">
         <span>{{ languageService.isArabic() ? 'نوع الطلب' : 'Order type' }}</span>
         <button type="button" [class.active]="cart.orderType() === 'dine-in'" (click)="changeOrderType('dine-in')">{{ languageService.isArabic() ? 'داخل الكافيه' : 'Dine-in' }}</button>

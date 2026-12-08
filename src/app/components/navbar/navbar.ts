@@ -14,7 +14,7 @@ import { CatalogService } from '../../services/catalog.service';
 })
 export class Navbar implements OnInit {
   protected readonly catalog = inject(CatalogService);
-  protected readonly categories = this.catalog.categories;
+  protected readonly categories = () => this.catalog.categories().filter((category) => !category.parentId);
   protected readonly menuOpen = signal(false);
   protected readonly cart = inject(CartService);
   protected readonly languageService = inject(LanguageService);

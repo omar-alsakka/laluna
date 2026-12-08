@@ -275,6 +275,35 @@ main {
   gap: clamp(0.7rem, 2.5vw, 1.35rem);
 }
 
+.category-group {
+  display: grid;
+  align-content: start;
+  gap: 0.55rem;
+  min-width: 0;
+}
+
+.category-group__children {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.45rem;
+  padding-inline: 0.15rem;
+}
+
+.category-group__child {
+  padding: 0.4rem 0.7rem;
+  border: 1px solid rgba(var(--color-accent-rgb), 0.34);
+  border-radius: 999px;
+  color: var(--color-text);
+  background: var(--color-secondary);
+  font-size: 0.86rem;
+  text-decoration: none;
+}
+
+.category-group__child:hover {
+  border-color: var(--color-accent);
+  color: var(--color-accent);
+}
+
 .category-card {
   position: relative;
   overflow: hidden;
