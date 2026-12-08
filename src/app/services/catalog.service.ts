@@ -66,7 +66,7 @@ export class CatalogService {
     if (!this.firebase || this.unsubscribeCatalog) return;
     const db = this.firebase.db;
     const categoriesUnsub = onSnapshot(query(collection(db, 'categories'), orderBy('sortOrder')), (snapshot) => {
-      this.categories.set(snapshot.docs.map((item) => { const data = item.data(); return { id: item.id, $id: item.id, ...data, image: this.imageUrl(String(data['image'] ?? '')) } as CatalogCategory; }));
+      this.categories.set(snapshot.docs.map((item) => { const data = item.data(); return { ...data, id: item.id, $id: item.id, image: this.imageUrl(String(data['image'] ?? '')) } as CatalogCategory; }));
       void this.rebuildProducts();
     }, (error) => this.error.set(error.message));
     const productsUnsub = onSnapshot(collection(db, 'products'), (snapshot) => {
@@ -218,7 +218,9 @@ export class CatalogService {
   async saveCategory(input: { id?: string; name: string; subtitle: string; description: string; image: string; parentId?: string }): Promise<void> {
     const db = this.requireAdminDb();
     const categoryId = input.id ?? (input.name.toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '') || crypto.randomUUID());
-    const payload = { slug: categoryId, name: input.name, subtitle: input.subtitle, description: input.description, image: this.imageUrl(input.image), sortOrder: this.categories().length, parentId: input.parentId || null };
+    const parentId = input.parentId || undefined;
+    if (parentId && (!this.categories().some((category) => category.id === parentId) || parentId === categoryId)) throw new Error('التصنيف الرئيسي المختار غير صالح.');
+    const payload = { slug: categoryId, name: input.name, subtitle: input.subtitle, description: input.description, image: this.imageUrl(input.image), sortOrder: this.categories().find((category) => category.id === categoryId)?.sortOrder ?? this.categories().length, parentId: parentId ?? null };
     await setDoc(doc(db, 'categories', categoryId), payload, { merge: true });
     await this.audit(input.id ? 'update' : 'create', input.name, input.name, 'تعديل بيانات التصنيف');
     await this.reloadCatalog();
@@ -323,7 +325,7 @@ export class CatalogService {
       getDocs(collection(this.firebase.db, 'products')),
       getDocs(this.isAdmin() ? collection(this.firebase.db, 'discounts') : query(collection(this.firebase.db, 'discounts'), where('active', '==', true)))
     ]);
-    this.categories.set(categoryDocs.docs.map((item) => { const data = item.data(); return { id: item.id, $id: item.id, ...data, image: this.imageUrl(String(data['image'] ?? '')) } as CatalogCategory; }));
+    this.categories.set(categoryDocs.docs.map((item) => { const data = item.data(); return { ...data, id: item.id, $id: item.id, image: this.imageUrl(String(data['image'] ?? '')) } as CatalogCategory; }));
     this.products.set(productDocs.docs.map((item) => this.toProduct(item.id, item.data())));
     this.discounts.set(discountDocs.docs.map((item) => ({ id: item.id, $id: item.id, ...item.data() }) as CatalogDiscount));
   }
