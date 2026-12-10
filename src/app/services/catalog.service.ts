@@ -7,6 +7,7 @@ import { CatalogProduct, Category, Product } from '../models/product.model';
 import { FirebaseServices, getFirebaseServices } from './firebase-client';
 
 export const ADMIN_EMAILS = ['abidal5366@gmail.com', 'lindasulimanstar@gmail.com'];
+const DEFAULT_PRODUCT_IMAGE = '/assets/img/laluna-default.jpeg';
 
 export interface CatalogCategory extends Category { id: string; $id: string; sortOrder: number; parentId?: string }
 export interface ProductInput { id?: string; category_id: string; name: string; price: number; image: string; description: string; ingredients: string[]; featured: boolean }
@@ -43,6 +44,7 @@ export class CatalogService {
     if (!image.startsWith('assets/')) return image;
     return `/${image.replace(/\.(?:png|jpe?g)$/i, '.webp')}`;
   }
+  private productImageUrl(image: string): string { return image.trim() ? this.imageUrl(image) : DEFAULT_PRODUCT_IMAGE; }
 
   async signIn(email: string, password: string): Promise<void> {
     const normalized = email.trim().toLowerCase();
@@ -102,7 +104,7 @@ export class CatalogService {
     const db = this.requireAdminDb();
     const category = this.categories().find((item) => item.id === input.category_id);
     if (!category) throw new Error('التصنيف المختار غير موجود.');
-    const payload = { name: input.name, price: input.price, image: this.imageUrl(input.image), description: input.description,
+    const payload = { name: input.name, price: input.price, image: this.productImageUrl(input.image), description: input.description,
       ingredients: input.ingredients, featured: input.featured, categoryId: category.id, categorySlug: category.slug,
       categoryName: category.name, categorySubtitle: category.subtitle, categoryDescription: category.description, categoryImage: category.image,
       sortOrder: input.id ? this.products().find((product) => product.id === input.id)?.sortOrder ?? this.productsForCategory(category.slug).length : this.productsForCategory(category.slug).length };
@@ -336,7 +338,7 @@ export class CatalogService {
     const categoryName = String(data['categoryName'] ?? data['category_name'] ?? '');
     const category = this.categories().find((item) => item.id === categoryId || item.slug === categoryId || item.name.trim().toLocaleLowerCase() === categoryName.trim().toLocaleLowerCase());
     const categorySlug = String(data['categorySlug'] ?? data['category_slug'] ?? category?.slug ?? categoryId);
-    return { id, legacyId: typeof data['legacyId'] === 'number' ? data['legacyId'] : undefined, sortOrder: typeof data['sortOrder'] === 'number' ? data['sortOrder'] : undefined, name: String(data['name'] ?? ''), price: Number(data['price'] ?? 0), image: this.imageUrl(String(data['image'] ?? '')), description: String(data['description'] ?? ''), ingredients: Array.isArray(data['ingredients']) ? data['ingredients'] as string[] : [], featured: Boolean(data['featured']), categoryId: categoryId || category?.id, categorySlug, categoryName: categoryName || category?.name || '', categorySubtitle: String(data['categorySubtitle'] ?? data['category_subtitle'] ?? category?.subtitle ?? ''), categoryDescription: String(data['categoryDescription'] ?? data['category_description'] ?? category?.description ?? ''), categoryImage: this.imageUrl(String(data['categoryImage'] ?? data['category_image'] ?? category?.image ?? '')) };
+    return { id, legacyId: typeof data['legacyId'] === 'number' ? data['legacyId'] : undefined, sortOrder: typeof data['sortOrder'] === 'number' ? data['sortOrder'] : undefined, name: String(data['name'] ?? ''), price: Number(data['price'] ?? 0), image: this.productImageUrl(String(data['image'] ?? '')), description: String(data['description'] ?? ''), ingredients: Array.isArray(data['ingredients']) ? data['ingredients'] as string[] : [], featured: Boolean(data['featured']), categoryId: categoryId || category?.id, categorySlug, categoryName: categoryName || category?.name || '', categorySubtitle: String(data['categorySubtitle'] ?? data['category_subtitle'] ?? category?.subtitle ?? ''), categoryDescription: String(data['categoryDescription'] ?? data['category_description'] ?? category?.description ?? ''), categoryImage: this.imageUrl(String(data['categoryImage'] ?? data['category_image'] ?? category?.image ?? '')) };
   }
   private setStaticCatalog(): void {
     const categories = seedCategories.map((category, index) => ({ ...category, id: category.slug, $id: category.slug, sortOrder: index }));
